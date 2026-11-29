@@ -11,8 +11,9 @@
 | `js/data.js` | 고양이·무기·적·스테이지·업적 표 |
 | `js/art.js`, `js/art2.js` | 캐릭터·적·아이콘·바닥 그림 |
 | `js/room.js` | 아지트 거실과 마당 그림 |
-| `js/content2.js` | 두 번째 콘텐츠 묶음: 고양이·무기·장신구·적·스테이지·단련·기술·가구·업적 |
+| `js/content2.js` | 두 번째 콘텐츠 묶음: 고양이·무기(신문지 회오리)·적·스테이지·단련·기술·가구·업적, 밸런스와 난이도 |
 | `js/content2-art.js` | 두 번째 콘텐츠 묶음의 그림, 아이콘, 바닥 |
+| `js/maps.js` | 맵마다 다른 지형: 경계, 장애물, 이동을 바꾸는 바닥, 시간 이벤트 |
 | `js/game.js` | 게임 로직 전체 |
 | `functions/api/[[route]].js` | 계정 서버: 로그인·기록 저장 (Cloudflare Pages Functions + D1) |
 | `_headers` | Cloudflare Pages 캐시 설정 |

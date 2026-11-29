@@ -298,20 +298,18 @@ Object.assign(A.GROUND, {
   school(c, x0, y0, x1, y1) {
     c.fillStyle = '#d4b089'; c.fillRect(x0, y0, x1 - x0, y1 - y0);
     scatter(x0, y0, x1, y1, 170, (px, py, h) => { const k = h % 7; if (k === 0) blob(c, px, py, 30, 14, '#c9a47d', h % 6); else if (k === 1) { blob(c, px, py, 2.4, 2, '#b8936c'); blob(c, px + 7, py + 3, 1.8, 1.5, '#b8936c'); } else if (k === 2) { blob(c, px, py, 4, 2.4, '#c39c74', 0.3); blob(c, px + 9, py - 6, 4, 2.4, '#c39c74', 0.3); } });
-    bands(y0, y1, 60, y => { if (y + 60 < y0 || y - 60 > y1) return; c.fillStyle = '#c97b5a'; c.fillRect(x0, y - 54, x1 - x0, 108); for (const k of [-54, -18, 18, 54]) ln(c, '#ffffff', 2.5, x0, y + k, x1, y + k); });
+    // the running track is drawn by js/maps.js (it is the real, faster one)
   },
   beach(c, x0, y0, x1, y1) {
     c.fillStyle = '#efd9a8'; c.fillRect(x0, y0, x1 - x0, y1 - y0);
     scatter(x0, y0, x1, y1, 180, (px, py, h) => { const k = h % 8; if (k === 0) blob(c, px, py, 28, 12, '#e6cd97', h % 6); else if (k === 1) { c.beginPath(); c.arc(px, py, 5, Math.PI, 0); c.fillStyle = '#f7c6c0'; c.fill(); } else if (k === 2) { blob(c, px, py, 2.6, 1.6, '#d9bf8a'); blob(c, px + 6, py + 10, 2.6, 1.6, '#d9bf8a'); blob(c, px + 1, py + 20, 2.6, 1.6, '#d9bf8a'); } });
-    bands(y0, y1, 70, (y, k) => { if (y + 70 < y0 || y - 70 > y1) return; c.fillStyle = '#9fd8e8'; c.fillRect(x0, y - 40, x1 - x0, 80); c.fillStyle = '#e3c890'; c.fillRect(x0, y + 40, x1 - x0, 22);
-      c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.beginPath(); for (let x = Math.floor(x0 / 40) * 40; x < x1 + 40; x += 40) { c.moveTo(x, y + 40); c.quadraticCurveTo(x + 10, y + 32, x + 20, y + 40); c.quadraticCurveTo(x + 30, y + 48, x + 40, y + 40); } c.stroke();
-      c.globalAlpha = 0.5; for (let x = Math.floor(x0 / 90) * 90; x < x1 + 90; x += 90) ln(c, '#ffffff', 2, x + (hash(x, k) % 40), y - 14, x + (hash(x, k) % 40) + 26, y - 14); c.globalAlpha = 1; });
+    // the sea and its tide are drawn by js/maps.js
   },
   subway(c, x0, y0, x1, y1) {
     c.fillStyle = '#c9cdd6'; c.fillRect(x0, y0, x1 - x0, y1 - y0);
     c.strokeStyle = '#b9bec9'; c.lineWidth = 2; c.beginPath(); for (let x = Math.floor(x0 / 60) * 60; x < x1 + 60; x += 60) { c.moveTo(x, y0); c.lineTo(x, y1); } for (let y = Math.floor(y0 / 60) * 60; y < y1 + 60; y += 60) { c.moveTo(x0, y); c.lineTo(x1, y); } c.stroke();
     scatter(x0, y0, x1, y1, 200, (px, py, h) => { const k = h % 9; if (k === 0) blob(c, px, py, 22, 10, '#bfc4ce', h % 6); else if (k === 1) { c.fillStyle = '#f4f6fb'; c.fillRect(px, py, 14, 9); } });
-    bands(y0, y1, 40, y => { if (y + 40 < y0 || y - 40 > y1) return; c.fillStyle = '#f2c94c'; c.fillRect(x0, y - 30, x1 - x0, 30); c.fillStyle = '#d9ae2e'; for (let x = Math.floor(x0 / 12) * 12; x < x1; x += 12) for (const dy of [-24, -14, -4]) { c.beginPath(); c.arc(x + 6, y + dy + 0.5, 2, 0, TAU); c.fill(); } ln(c, '#ffffff', 4, x0, y + 6, x1, y + 6); });
+    // the platform edges and their safety strips are drawn by js/maps.js
   },
   snow(c, x0, y0, x1, y1) {
     c.fillStyle = '#eef3fb'; c.fillRect(x0, y0, x1 - x0, y1 - y0);

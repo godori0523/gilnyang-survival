@@ -388,11 +388,7 @@ const GROUND = {
       if (k === 1) blob(c, px, py, 30, 15, '#bca587', h % 6);
       else if (k === 2) thin(c, '#f4f6fb', 2.5, () => { c.beginPath(); c.ellipse(px, py, 12, 6, 0, 0, TAU); c.stroke(); line(c, px + 12, py, px + 19, py - 5); line(c, px + 12, py, px + 19, py + 5); });
     });
-    bands(y0, y1, 50, y => {
-      if (y + 50 < y0 || y - 50 > y1) return;
-      for (let x = Math.floor(x0 / 80) * 80; x < x1; x += 80) { c.fillStyle = (Math.round(x / 80) & 1) ? '#ff8a7a' : '#fff6ea'; c.fillRect(x, y - 44, 80, 88); }
-      thin(c, 'rgba(59,52,66,.5)', 2, () => { line(c, x0, y - 44, x1, y - 44); line(c, x0, y + 44, x1, y + 44); });
-    });
+    // the stall rows along the lane are drawn by js/maps.js
   },
   park(c, x0, y0, x1, y1) {
     c.fillStyle = '#8fd07c'; c.fillRect(x0, y0, x1 - x0, y1 - y0);
