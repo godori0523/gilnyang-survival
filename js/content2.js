@@ -107,10 +107,10 @@ Object.assign(GN.WEAPONS, {
 
 /* ───────── balance pass: damage multipliers per weapon (Lv 1-8, and evolved) ─────────
    From a bot benchmark of each weapon alone against a dense crowd: outliers pulled toward the middle. */
-GN.BAL = { tuna: 0.4, spill: 0.35, bowl: 2, static: 0.56, laser: 1.3, ball: 2.1, tailwhip: 0.42, sardine: 0.94, boxtrap: 0.65,
+GN.BAL = { tuna: 0.4, spill: 0.35, bowl: 2, static: 0.56, laser: 1.05, ball: 2.1, tailwhip: 0.42, sardine: 0.94, boxtrap: 0.65,
   catnipcloud: 0.76, newspaper: 0.2,
   fork: 3, marbles: 1.3, hotpack: 0.7, rubber: 2.2, bubble: 2, roar: 2.5, camera: 1.1, flashlight: 1.5, cans: 2.5, bubblewrap: 2.5, mousetoy: 1.5 };
-GN.BALE = { tailwhip: 0.36, hairball: 1.2, meow: 1.3, tuna: 0.7, spill: 0.33, static: 0.34, laser: 1.1, ball: 3, kitten: 1.3, sardine: 0.75,
+GN.BALE = { tailwhip: 0.36, hairball: 1.2, meow: 1.3, tuna: 0.7, spill: 0.33, static: 0.34, laser: 0.95, ball: 3, kitten: 1.3, sardine: 0.75,
   catnipcloud: 0.6, newspaper: 0.25,
   fork: 3, marbles: 1.4, hotpack: 0.75, rubber: 3, bubble: 1.8, roar: 2, cans: 3, bubblewrap: 4, mousetoy: 1.6 };
 

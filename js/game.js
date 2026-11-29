@@ -515,12 +515,20 @@ const TICK = {
     }
   },
   laser(w, S, dt) {
+    /* the beam turns every frame but hits are checked a few times a second, so each check covers the whole slice the beam swept
+       since the last one; checking only where the beam happened to be skipped most enemies near its far end */
     const p = G.p, L = beamL(S);
-    w.ang += 2.2 * S.speed * dt; w.tt -= dt; if (w.tt > 0) return; w.tt = Math.max(0.08, S.cd);
-    for (let i = 0; i < S.amount; i++) {
-      const a = beamA(w, S, i), ux = Math.cos(a), uy = Math.sin(a);
-      forNear(p.x + ux * L / 2, p.y + uy * L / 2, L / 2, e => { const dx = e.x - p.x, dy = e.y - p.y, al = dx * ux + dy * uy; if (al < -e.r || al > L + e.r) return; if (Math.abs(dx * uy - dy * ux) < 9 + e.r) hurt(e, S.dmg, 'laser'); });
-    }
+    w.ang += 2.2 * S.speed * dt; if (w.lastA === undefined) w.lastA = w.ang;
+    w.tt -= dt; if (w.tt > 0) return; w.tt = Math.max(0.08, S.cd);
+    const sweep = w.ang - w.lastA; w.lastA = w.ang;
+    forNear(p.x, p.y, L, e => {
+      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d - e.r > L) return;
+      if (d < 9 + e.r) { hurt(e, S.dmg, 'laser'); return; }                 // touching the cat: the beam always covers it
+      const ea = Math.atan2(dy, dx);
+      for (let i = 0; i < S.amount; i++) {                                    // exactly one hit each time a beam's centre line crosses it
+        const a0 = beamA(w, S, i) - sweep; if (((ea - a0) % TAU + TAU) % TAU < sweep) hurt(e, S.dmg, 'laser');
+      }
+    });
   },
   kitten(w, S, dt) {
     const p = G.p, n = S.amount, sp = 250 * S.speed, reach = 12 * S.area;
