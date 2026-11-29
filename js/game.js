@@ -80,7 +80,7 @@ async function pushSave(keepalive) {
 function dropAcct(msg) { acct.token = null; acct.id = null; acct.dirty = false; acct.state = ''; clearTimeout(acct.timer); writeAcct(); acctLabel(); if (msg) toast(msg); }
 let logoutArm = 0;
 function acctLabel() {
-  const row = $('#acctRow'); if (!row) return; row.hidden = !acct.on; if (!acct.on) return;
+  const row = $('#acctRow'); if (!row) return; row.hidden = !acct.on; statNote(); if (!acct.on) return;
   const name = $('#acctName'), b = $('#btnAcct');
   if (!acct.token) { name.textContent = '로그인하면 다른 기기에서도 이어서 할 수 있어요'; b.textContent = '로그인'; return; }
   const st = acct.state === 'saving' ? '저장 중…' : acct.state === 'offline' ? '연결 끊김 · 나중에 저장' : acct.dirty ? '곧 저장' : '저장됨';
@@ -113,7 +113,37 @@ async function initAcct() {
     } else if (!j.save || acct.dirty) { acct.dirty = true; pushSave(); }
   } catch (e) { if (e.status === 401) dropAcct('로그인이 끝났어요. 다시 로그인해 주세요.'); else { acct.state = 'offline'; acctLabel(); } }
 }
-window.addEventListener('pagehide', () => { if (acct.dirty) pushSave(true); });
+/* ───────── play statistics ─────────
+   One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
+   id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
+   switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
+const BUILD = '2026-11-29', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+let statsOff = false, deviceId = '';
+try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
+catch (e) { if (!deviceId) deviceId = hex(12); }
+const choiceKey = ch => ch.kind === 'w' || ch.kind === 'p' ? ch.id : ch.kind;
+function logPick(what) { if (G && G.log && G.log.picks.length < 200) G.log.picks.push([Math.round(G.t), curChoices.map(choiceKey).join(','), what]); }
+function runSummary(end) {
+  const p = G.p, r = Math.round, dmg = {}; for (const k in G.dmgBy) dmg[k] = r(G.dmgBy[k]);
+  return { v: BUILD, end, stage: G.stageId, cat: G.catId, skill: G.sk.id, endless: !!G.endless, comp: (G.squad.find(m => m.companion) || {}).breed || null,
+    t: r(G.t), lv: G.level, won: !!G.won, killer: G.log.killer, kills: G.kills, bossKills: G.bossKills, coins: r(G.coins), boxes: G.boxes, rescues: G.rescueCount,
+    revives: G.revUsed, hurt: r(G.log.hurt), hits: G.log.hits, skills: G.log.skills, maxHp: p.maxHp,
+    w: p.weapons.map(w => [w.id, w.lv, w.evo ? 1 : 0]), p: p.passives.map(s => [s.id, s.lv]), order: G.log.order, picks: G.log.picks, evo: G.log.evo, dmg,
+    shop: Object.assign({}, save.shop), furn: Object.keys(save.home.furn).length, cats: save.cats.length, runsBefore: save.stats.runs,
+    screen: { w: innerWidth, h: innerHeight, touch: matchMedia('(pointer: coarse)').matches, pad: PAD.on } };
+}
+function sendRun(end, keepalive) {
+  if (!G || G.dev || !G.log || G.log.sent || statsOff || !acct.on) return; G.log.sent = true;
+  const headers = { 'content-type': 'application/json' }; if (acct.token) headers.authorization = 'Bearer ' + acct.token;
+  try { fetch('/api/run', { method: 'POST', headers, body: JSON.stringify({ device: deviceId, data: runSummary(end) }), keepalive: !!keepalive }).catch(() => { /* lost: fine */ }); } catch (e) { /* ignore */ }
+}
+function statNote() {
+  const n = $('#statNote'); if (!n) return; n.hidden = !acct.on; if (!acct.on) return;
+  $('#statText').textContent = statsOff ? '플레이 기록 통계를 보내지 않는 중이에요.' : '플레이 기록은 게임을 고치는 데 쓰는 통계로만 모아요. 아이디 말고 다른 개인정보는 모으지 않아요.';
+  $('#btnStats').textContent = statsOff ? '다시 보내기' : '보내지 않기';
+}
+window.addEventListener('pagehide', () => { if (acct.dirty) pushSave(true); if (G && !G.dev && G.endT < 0 && ['play', 'pause', 'levelup', 'box'].includes(state)) sendRun('closed', true); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && acct.dirty) pushSave(true); });
 const LOCK = { w: {}, p: {}, stage: {}, cat: {} }, ACH_BY = {};
 for (const a of ACHS) { ACH_BY[a.id] = a; if (a.rw.w) LOCK.w[a.rw.w] = a; if (a.rw.p) LOCK.p[a.rw.p] = a; if (a.rw.stage) LOCK.stage[a.rw.stage] = a; }
@@ -227,6 +257,7 @@ function newRun() {
   G.squadMax = GN.SQUAD_MAX + shopLv('squadMax'); G.squadBuff = 0; G.frenzy = 0; G.shieldT = 0;
   const comp = save.home.cats.find(c => c.uid === save.home.companion);
   if (comp) { const m = newMember(comp.breed, comp.name, -24, 4); m.companion = true; m.stars = bondStars(comp.bond); G.squad.push(m); }
+  G.log = { picks: [], order: [], evo: [], skills: 0, hurt: 0, hits: 0, killer: null, sent: false };
   addWeapon(CATS[save.cat].weapon); recalc(); G.p.hp = G.p.maxHp;
   if (shopLv('startWeapon')) { const pool = Object.keys(WEAPONS).filter(id => id !== CATS[save.cat].weapon && unlocked('w', id)); if (pool.length) { addWeapon(pick(pool)); recalc(); } }
   const sl = shopLv('startLv'); if (sl) { G.level += sl; G.need = xpNeed(G.level); G.pendingLv += sl; }
@@ -391,20 +422,20 @@ function kill(e) {
   if (r < 0.06) drop('coin', e.x, e.y, 1); else if (r < 0.064) drop('churu', e.x, e.y); else if (r < 0.066) drop('bag', e.x, e.y, 10);
   else if (r < 0.0675) drop('bell', e.x, e.y); else if (r < 0.0683) drop('hiss', e.x, e.y); else if (r < 0.069) drop('clock', e.x, e.y);
 }
-function hurtPlayer(d) {
+function hurtPlayer(d, src) {
   const p = G.p; if (p.inv > 0 || G.endT >= 0 || p.jump || p.hide > 0) return;
   if (G.dev) { G.dev.hits++; G.dev.taken += Math.max(1, d - p.armor); if (G.dev.god) { p.inv = 0.55; G.vig = 0.6; return; } }
   if (p.dodge && Math.random() < p.dodge) { p.inv = 0.25; addNum(p.x, p.y - 22, '피함'); return; }
   if (p.shieldCd && G.shieldT <= 0) { G.shieldT = p.shieldCd; p.inv = 0.5; G.fx.push({ type: 'ring', x: p.x, y: p.y, r: 34, t: 0, life: 0.35, col: '#9fd0ff' }); sfx('box'); return; }
   if (p.thorns) forNear(p.x, p.y, 80, e => { if (!e.T.prop && Math.hypot(e.x - p.x, e.y - p.y) < 80 + e.r) hurt(e, 8 * p.thorns * (1 + G.level * 0.03), 'thorns'); });
-  p.hp -= Math.max(1, d - p.armor); p.inv = 0.55; G.shake = 9; sfx('hurt'); padRumble(140, 0.55); G.vig = 1; hitStop(0.035);
+  p.hp -= Math.max(1, d - p.armor); G.log.hurt += Math.max(1, d - p.armor); G.log.hits++; p.inv = 0.55; G.shake = 9; sfx('hurt'); padRumble(140, 0.55); G.vig = 1; hitStop(0.035);
   if (G.squad.length && G.t - G.lastScare > 12 && Math.random() < 0.5) scareOne();
   if (p.hp > 0) return;
   if (G.revUsed < G.revTotal) {
     G.revUsed++; p.hp = p.maxHp * 0.5; p.inv = 2.5; banner('아홉 목숨! 다시 일어났다'); sfx('box');
     forNear(p.x, p.y, 240, e => { if (Math.hypot(e.x - p.x, e.y - p.y) < 240) hurt(e, e.heavy ? 150 : 9999, 'hiss'); });
     G.fx.push({ type: 'ring', x: p.x, y: p.y, r: 240, t: 0, life: 0.5, col: COL.salmon });
-  } else { p.hp = 0; G.endT = G.t + 1.0; G.won = false; sfx('lose'); }
+  } else { p.hp = 0; G.endT = G.t + 1.0; G.won = false; G.log.killer = src || null; sfx('lose'); }
 }
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -1203,7 +1234,7 @@ function useSkill() {
   if (state !== 'play' || !G || G.endT >= 0) return;
   const S = G.sk, p = G.p;
   if (S.cd > 0 || p.jump || p.hide > 0) { const b = $('#btnSkill'); b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
-  S.max = SKILLS[S.id].cd * (1 - 0.08 * shopLv('skillcd')) * p.skillMul; S.cd = S.max; padRumble(60, 0.25);
+  S.max = SKILLS[S.id].cd * (1 - 0.08 * shopLv('skillcd')) * p.skillMul; S.cd = S.max; padRumble(60, 0.25); G.log.skills++;
   const lvl = 1 + G.level * 0.03, pw = 1 + 0.1 * shopLv('skillPow');
   if (S.id === 'jump') {
     const m = getMove(), d = Math.hypot(m.x, m.y), dx = d > 0.1 ? m.x / d : p.fx, dy = d > 0.1 ? m.y / d : p.fy;
@@ -1240,8 +1271,10 @@ function landJump() {
 function drawSkillIcon() { const cv2 = $('#skillIco'), c = cv2.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 96, 96); c.translate(48, 48); c.scale(2.4, 2.4); icon(c, SKILLS[G.sk.id].icon); }
 
 /* ───────── enemies ───────── */
-function bullet(x, y, a, sp, dmg) { G.ebul.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 7, dmg, life: 6, dead: false }); }
+let shooter = null;   // the boss firing right now, so a bullet that kills the cat is credited to it
+function bullet(x, y, a, sp, dmg) { G.ebul.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 7, dmg, life: 6, dead: false, src: shooter ? 'shot:' + shooter : 'bullet' }); }
 function bossUpdate(e, dt, dx, dy, d) {
+  shooter = e.type;
   const p = G.p, T = e.T; e.mt -= dt;
   switch (e.mode) {
     case 'chase': e.x += dx * e.spd * dt; e.y += dy * e.spd * dt;
@@ -1283,7 +1316,7 @@ function enemiesUpdate(dt) {
       e.x += (vx + e.kx) * dt; e.y += (vy + e.ky) * dt; e.kx *= kdecay; e.ky *= kdecay; e.face = dx >= 0 ? 1 : -1;
       if (d > vr * 2.2) { const a = rand(TAU); e.x = p.x + Math.cos(a) * vr; e.y = p.y + Math.sin(a) * vr; }
     }
-    if (e.dmg > 0 && d < e.r + p.r - 3) hurtPlayer(e.dmg);
+    if (e.dmg > 0 && d < e.r + p.r - 3) hurtPlayer(e.dmg, e.elite ? 'elite:' + e.type : e.type);
   }
   if (frozen) return;
   for (const cell of grid.values()) {
@@ -1295,7 +1328,7 @@ function enemiesUpdate(dt) {
   }
   for (const b of G.ebul) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) { b.dead = true; continue; }
-    if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.r - 3) { b.dead = true; hurtPlayer(b.dmg); }
+    if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.r - 3) { b.dead = true; hurtPlayer(b.dmg, b.src || 'bullet'); }
   }
 }
 
@@ -1784,7 +1817,7 @@ function show(id) {
 }
 function muteLabel() { const mt = save.mute ? '소리 꺼짐' : '소리 켜짐'; $('#btnMute').textContent = mt; $('#btnMute2').textContent = mt; }
 function refreshTitle() {
-  $('#wallet').textContent = num(save.coins); muteLabel(); acctLabel(); $('#btnDev').hidden = !DEV.on;
+  $('#wallet').textContent = num(save.coins); muteLabel(); acctLabel(); statNote(); $('#btnDev').hidden = !DEV.on;
   const done = ACHS.filter(a => save.ach[a.id]).length, best = Math.max(0, ...Object.values(save.stats.best));
   $('#best').textContent = `최고 기록 ${fmtTime(best)} · 업적 ${done}/${ACHS.length}`;
   const ready = save.home.cats.filter(c => c.bond >= GN.BOND_MAX).length; $('#btnHideout').textContent = ready ? `아지트 · 입양 준비 ${ready}` : '아지트';
@@ -1897,7 +1930,8 @@ function openLevelUp(keep) {
 function nextLevelOrResume() { G.pendingLv--; if (G.pendingLv > 0) openLevelUp(); else resume(); }
 function pickChoice(i) {
   const ch = curChoices[i]; if (!ch || state !== 'levelup') return; const p = G.p;
-  if (banMode) { if (ch.kind !== 'w' && ch.kind !== 'p') return; G.banned[ch.id] = true; G.banishes--; banMode = false; curChoices.splice(i, 1); if (!curChoices.length) curChoices = rollChoices(); openLevelUp(true); return; }
+  if (banMode) { if (ch.kind !== 'w' && ch.kind !== 'p') return; logPick('ban:' + ch.id); G.banned[ch.id] = true; G.banishes--; banMode = false; curChoices.splice(i, 1); if (!curChoices.length) curChoices = rollChoices(); openLevelUp(true); return; }
+  logPick(choiceKey(ch)); if ((ch.kind === 'w' || ch.kind === 'p') && G.log.order.length < 80) G.log.order.push([Math.round(G.t), ch.id]);
   if (ch.kind === 'w') { const w = p.weapons.find(x => x.id === ch.id); if (w) w.lv++; else addWeapon(ch.id); }
   else if (ch.kind === 'p') { const s = p.passives.find(x => x.id === ch.id); if (s) s.lv++; else p.passives.push({ id: ch.id, lv: 1 }); }
   else if (ch.kind === 'heal') p.hp = Math.min(p.maxHp, p.hp + 40);
@@ -1911,7 +1945,7 @@ function openBox() {
   const bl = 1 + 0.25 * shopLv('boxLuck'), r = Math.random(), n = r < 0.04 * p.luck * bl ? 5 : r < 0.26 * p.luck * bl ? 3 : 1;
   for (let i = 0; i < n; i++) {
     const evo = p.weapons.find(w => !w.evo && w.lv >= WMAX && plv(WEAPONS[w.id].evo.needs) > 0);
-    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; items.push({ icon: evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
+    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ icon: evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
     const ups = [...p.weapons.filter(w => !w.evo && w.lv < WMAX).map(w => ({ w })), ...p.passives.filter(s => s.lv < PASSIVES[s.id].max).map(s => ({ s }))];
     if (ups.length) { const u = pick(ups); if (u.w) { u.w.lv++; items.push({ icon: u.w.id, name: WEAPONS[u.w.id].name, desc: `Lv ${u.w.lv}로 강화` }); } else { u.s.lv++; items.push({ icon: u.s.id, name: PASSIVES[u.s.id].name, desc: `Lv ${u.s.lv}로 강화` }); } }
     else { p.hp = p.maxHp; items.push({ icon: 'churu', name: '츄르 잔치', desc: '체력을 모두 회복' }); break; }
@@ -1942,6 +1976,7 @@ function pause() {
 function resume() { state = 'play'; show(null); last = performance.now(); const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
 function finish() {
   if (G.dev) { devFinish(); return; }
+  sendRun(G.won ? 'win' : G.quit ? 'quit' : 'dead');
   state = 'over'; const won = G.won, S = save.stats, gain = Math.floor(G.coins) + (won ? 200 : 0), sid = G.stageId;
   S.best[sid] = Math.max(S.best[sid] || 0, G.t); S.bestLv[sid] = Math.max(S.bestLv[sid] || 0, G.level); S.runs++;
   if (!won && !G.quit) S.deaths++;
@@ -2169,6 +2204,7 @@ on('#btnAcct', () => {
   logoutArm = performance.now() + 3000; acctLabel(); setTimeout(acctLabel, 3100);
 });
 on('#btnLoginBack', toTitle);
+on('#btnStats', () => { statsOff = !statsOff; try { localStorage.setItem(STATS_OFF_KEY, statsOff ? '1' : '0'); } catch (e) { /* this session only */ } statNote(); });
 document.querySelector('#ovTitle h1').addEventListener('click', () => {
   const now = performance.now(); DEV.taps = DEV.taps.filter(t => now - t < 2500); DEV.taps.push(now);
   if (DEV.taps.length >= 5) { DEV.taps = []; devGate(); }
@@ -2211,8 +2247,8 @@ on('#btnUnlockAll', () => { save.unlockAll = !save.unlockAll; writeSave(); refre
 on('#btnMute', toggleMute); on('#btnMute2', toggleMute);
 on('#btnPause', pause); on('#btnResume', resume);
 on('#btnQuit', () => { G.won = false; G.quit = true; finish(); });
-on('#btnReroll', () => { if (G.rerolls <= 0 || state !== 'levelup') return; G.rerolls--; curChoices = rollChoices(); banMode = false; openLevelUp(true); });
-on('#btnSkip', () => { if (G.skips <= 0 || state !== 'levelup') return; G.skips--; banMode = false; nextLevelOrResume(); });
+on('#btnReroll', () => { if (G.rerolls <= 0 || state !== 'levelup') return; logPick('reroll'); G.rerolls--; curChoices = rollChoices(); banMode = false; openLevelUp(true); });
+on('#btnSkip', () => { if (G.skips <= 0 || state !== 'levelup') return; logPick('skip'); G.skips--; banMode = false; nextLevelOrResume(); });
 on('#btnBanish', () => { if (state !== 'levelup') return; if (!banMode && G.banishes <= 0) return; banMode = !banMode; openLevelUp(true); });
 on('#btnBox', () => { if (state !== 'box') return; if (G.pendingLv > 0) openLevelUp(); else resume(); });
 on('#btnAgain', startRun); on('#btnHome', toTitle);

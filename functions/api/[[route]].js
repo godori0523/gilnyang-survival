@@ -4,6 +4,8 @@
    GET  /api/save              the account's saved progress (Authorization: Bearer <token>)
    PUT  /api/save   {data}     replace the account's saved progress
    POST /api/logout            forget this device's token
+   POST /api/run    {device, data}   a short summary of one finished run, from any player (signed in or not)
+   GET  /api/admin/runs?after=&limit=   run summaries for analysis; needs the X-Admin-Key header to match the ADMIN_KEY secret
    GET  /api/ping              is the server ready
 
    There is no e-mail and no password reset: a forgotten password means the account is gone.
@@ -14,6 +16,8 @@ const TOKEN_DAYS = 180;
 const MAX_SAVE = 256 * 1024;               // bytes of save JSON
 const MAX_FAILS = 8, LOCK_MS = 5 * 60 * 1000;
 const ID_RE = /^[0-9a-z가-힣_]{2,16}$/;
+const DEVICE_RE = /^[0-9a-f]{16,32}$/;
+const MAX_RUN = 24 * 1024, RUNS_PER_HOUR = 40;   // a run takes minutes; more than this from one player is not play
 
 let ready = null;
 function schema(db) {
@@ -21,6 +25,8 @@ function schema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, created INTEGER NOT NULL, fails INTEGER NOT NULL DEFAULT 0, lock_until INTEGER NOT NULL DEFAULT 0)'),
     db.prepare('CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, id TEXT NOT NULL, expires INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player TEXT NOT NULL, signed INTEGER NOT NULL, data TEXT NOT NULL)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS runs_player_ts ON runs (player, ts)'),
   ]).catch(e => { ready = null; throw e; });
   return ready;
 }
@@ -76,6 +82,28 @@ async function login(req, db) {
   return json({ id, token, created, save: s ? { data: JSON.parse(s.data), updated: s.updated } : null });
 }
 
+async function postRun(req, db) {
+  const text = await req.text(); if (text.length > MAX_RUN) return fail(413, '기록이 너무 커요.');
+  let b; try { b = JSON.parse(text); } catch (e) { return fail(400, '잘못된 기록이에요.'); }
+  if (!b || typeof b.data !== 'object' || Array.isArray(b.data)) return fail(400, '잘못된 기록이에요.');
+  const u = await userOf(req, db), device = String(b.device || '');
+  if (!u && !DEVICE_RE.test(device)) return fail(400, '잘못된 기기 번호예요.');
+  const player = u ? u.id : 'g:' + device, now = Date.now();
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM runs WHERE player = ? AND ts > ?').bind(player, now - 3600e3).first();
+  if (n && n.n >= RUNS_PER_HOUR) return json({ ok: true, kept: false });
+  await db.prepare('INSERT INTO runs (ts, player, signed, data) VALUES (?, ?, ?, ?)').bind(now, player, u ? 1 : 0, JSON.stringify(b.data)).run();
+  return json({ ok: true, kept: true });
+}
+async function adminRuns(req, env, db) {
+  const key = req.headers.get('x-admin-key') || '';
+  if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16 || !same(key, env.ADMIN_KEY)) return fail(403, '관리자만 볼 수 있어요.');
+  const url = new URL(req.url), after = Math.max(0, parseInt(url.searchParams.get('after') || '0', 10) || 0), limit = clampInt(url.searchParams.get('limit'), 1, 5000, 2000);
+  const rows = await db.prepare('SELECT id, ts, player, signed, data FROM runs WHERE id > ? ORDER BY id LIMIT ?').bind(after, limit).all();
+  const total = await db.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT player) AS players FROM runs').first();
+  return json({ total: total.n, players: total.players, runs: rows.results.map(r => ({ id: r.id, ts: r.ts, player: r.player, signed: !!r.signed, ...JSON.parse(r.data) })) });
+}
+const clampInt = (v, lo, hi, dflt) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+
 export async function onRequest({ request: req, env, params }) {
   const route = (params.route || []).join('/'), method = req.method;
   if (!env.DB) return fail(503, '서버 저장소(D1)가 아직 연결되지 않았어요.');
@@ -84,6 +112,8 @@ export async function onRequest({ request: req, env, params }) {
     await schema(db);
     if (route === 'ping') return json({ ok: true });
     if (route === 'login' && method === 'POST') return await login(req, db);
+    if (route === 'run' && method === 'POST') return await postRun(req, db);
+    if (route === 'admin/runs' && method === 'GET') return await adminRuns(req, env, db);
     const u = await userOf(req, db);
     if (!u) return fail(401, '다시 로그인해 주세요.');
     if (route === 'logout' && method === 'POST') { await db.prepare('DELETE FROM tokens WHERE token = ?').bind(u.token).run(); return json({ ok: true }); }
