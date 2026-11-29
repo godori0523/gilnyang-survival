@@ -482,12 +482,11 @@ const FIRE = {
     }
     sfx('meow');
   },
-  tailwhip(w, S) {
-    const p = G.p, wd = 130 * S.area, hh = 24 * S.area;
+  tailwhip(w, S) {   // a real tail lashes out (see lashUpd); amount 2 adds the other side, 3+ add lashes above
     for (let i = 0; i < S.amount; i++) {
-      const dir = (i % 2 === 0 ? p.face : -p.face), cy = p.y - 4 - Math.floor(i / 2) * 36 * S.area, cx = p.x + dir * wd / 2;
-      forNear(cx, cy, wd / 2, e => { if (Math.abs(e.x - cx) < wd / 2 + e.r && Math.abs(e.y - cy) < hh + e.r) hurt(e, S.dmg, 'tailwhip', dir * 170, 0, !!S.crit && Math.random() < S.crit); });
-      G.fx.push({ type: 'whip', x: p.x, y: cy, dir, w: wd, h: hh, t: -i * 0.05, life: 0.22 });
+      const dir = (i % 2 === 0 ? 1 : -1) * G.p.face;
+      G.objs.push({ layer: 'top', dir, yoff: -Math.floor(i / 2) * 30 * S.area, t: -i * 0.06, dur: 0.3, L: 108 * S.area, wd: 7 * Math.sqrt(S.area), dmg: S.dmg, tipMul: S.tipMul || 2.2, crit: S.crit || 0, wave: !!S.wave,
+        hit: new Set(), pts: [], trail: [], cracked: false, src: w.id, x: G.p.x, y: G.p.y, upd: lashUpd, drw: lashDrw });
     }
   },
   sardine(w, S) {
@@ -582,11 +581,65 @@ function plowUpd(o, dt) {
   o.carry.forEach((e, i) => { const side = ((i % 5) - 2) * 0.45 * o.r, row = Math.floor(i / 5) * 16; e.x = fx + ux * (e.r * 0.7 + row) - uy * side; e.y = fy + uy * (e.r * 0.7 + row) + ux * side; e.stun = Math.max(e.stun, 0.06); });
   if (G.fxBudget > 0 && Math.random() < 0.5) part({ k: 'chip', x: o.x - ux * o.r, y: o.y - uy * o.r, z: 2, vx: -ux * 60 + rand(-40, 40), vy: -uy * 60 + rand(-40, 40), vz: rand(40, 90), rot: 0, vr: 0, sz: 4, col: '#c9c2b4', life: 0.4 });
   if (o.sp <= 0) {
-    o.dead = true; boom(fx, fy, o.boomR, o.dmg, o.src, { col: '#ffd84d' }); G.shake = Math.max(G.shake, 6);
+    o.dead = true; boom(fx, fy, o.boomR, o.dmg, o.src, { col: '#ffd84d' });   // no screen shake: shaking means the cat got hurt
     for (const e of o.carry) if (!e.dead) { e.stun = o.stun; e.kx += ux * 120; e.ky += uy * 120; }
   }
 }
 function plowDrw(c, o) { c.save(); c.globalAlpha = 0.35; c.strokeStyle = '#ffffff'; c.lineWidth = 2; for (let i = -1; i <= 1; i++) { const px = -Math.sin(o.a) * i * o.r * 0.5, py = Math.cos(o.a) * i * o.r * 0.5; line(c, o.x + px - Math.cos(o.a) * o.r * 1.6, o.y + py - Math.sin(o.a) * o.r * 1.6, o.x + px - Math.cos(o.a) * o.r * 2.6, o.y + py - Math.sin(o.a) * o.r * 2.6); } c.restore(); drawIco(c, 'slipper', o.x, o.y, o.r * 2.8, o.a + Math.PI / 2); }
+
+/* tail whip: the tail rises behind the cat and lashes forward like a whip; the wave runs from base to tip, so the tip lands
+   last and hardest (the 'crack'): enemies hit by the outer third take tipMul times the damage and fly further */
+const TAIL_N = 16;
+function lashPts(o, q) {
+  const p = G.p, ox = p.x - o.dir * 6, oy = p.y + 4 + o.yoff, grow = Math.min(1, 0.55 + q * 3), seg = o.L * grow / TAIL_N, pts = [[ox, oy]];
+  let x = ox, y = oy;
+  for (let k = 0; k < TAIL_N; k++) {
+    const s = k / TAIL_N, u = clamp((q - s * 0.38) / 0.62, 0, 1), e = u * u * (3 - 2 * u);
+    const a = -1.35 + 1.6 * e + Math.sin(s * Math.PI) * 0.5 * (1 - e) - s * 0.2 * (1 - e);   // raised and curled -> straight out, slightly down
+    x += Math.cos(a) * seg * o.dir; y += Math.sin(a) * seg; pts.push([x, y]);
+  }
+  return pts;
+}
+function lashUpd(o, dt) {
+  o.t += dt; if (o.t < 0) return; const q = o.t / o.dur; if (q >= 1.25) { o.dead = true; return; }
+  o.pts = lashPts(o, Math.min(1, q)); const tip = o.pts[TAIL_N]; o.x = o.pts[8][0]; o.y = o.pts[8][1];
+  o.trail.push([tip[0], tip[1]]); if (o.trail.length > 8) o.trail.shift();
+  if (q > 1) return;
+  if (q > 0.12) forNear(o.x, o.y, o.L * 0.6, e => {
+    if (!live(e) || o.hit.has(e)) return;
+    let best = 1e9, bi = 0; for (let k = 1; k <= TAIL_N; k++) { const d = Math.hypot(e.x - o.pts[k][0], e.y - o.pts[k][1]); if (d < best) { best = d; bi = k; } }
+    if (best > o.wd * (1 - bi / TAIL_N * 0.5) + e.r + 4) return;
+    o.hit.add(e); const tipHit = bi > TAIL_N * 0.66, dx = e.x - G.p.x, dy = e.y - G.p.y, d = Math.hypot(dx, dy) || 1, kb = tipHit ? 280 : 120;
+    hurt(e, o.dmg * (tipHit ? o.tipMul : 1), o.src, dx / d * kb, dy / d * kb, o.crit > 0 && Math.random() < o.crit);   // the tip bonus is its own, not a critical hit
+  });
+  if (!o.cracked && q >= 0.88) {
+    o.cracked = true; sfx('hit'); G.fx.push({ type: 'crack', x: tip[0], y: tip[1], t: 0, life: 0.22, r: 14 + o.wd });
+    if (o.wave) boom(tip[0], tip[1], 34 + o.wd * 3, o.dmg * 0.6, o.src, { col: '#ffcf7a' });
+  }
+}
+function lashDrw(c, o) {
+  if (o.t < 0 || o.pts.length < 2) return; const q = o.t / o.dur, a = q > 1 ? Math.max(0, 1 - (q - 1) / 0.25) : 1, P = o.pts, look = CATS[G.catId].look;
+  const fur = look.fur || '#ffb44a', dark = look.stripes || GN.art2.shade(fur, -0.22), tipCol = look.patches ? '#ffb44a' : GN.art2.shade(fur, 0.18);
+  if (o.trail.length > 2 && q <= 1.05) {                        // swoosh behind the tip
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (let k = 1; k < o.trail.length; k++) { c.globalAlpha = 0.5 * k / o.trail.length * a; c.strokeStyle = '#ffffff'; c.lineWidth = 2 + k * 0.9; line(c, o.trail[k - 1][0], o.trail[k - 1][1], o.trail[k][0], o.trail[k][1]); }
+  }
+  c.globalAlpha = a;
+  const L = [], R = [];                                         // the tail as one filled shape, thick at the base and thin at the tip
+  for (let k = 0; k <= TAIL_N; k++) {
+    const k0 = Math.max(0, k - 1), k1 = Math.min(TAIL_N, k + 1), tx = P[k1][0] - P[k0][0], ty = P[k1][1] - P[k0][1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl, w = o.wd * (1 - k / TAIL_N * 0.55);
+    L.push([P[k][0] + nx * w, P[k][1] + ny * w]); R.push([P[k][0] - nx * w, P[k][1] - ny * w]);
+  }
+  pen(c, 1.3); c.fillStyle = fur; c.beginPath(); c.moveTo(L[0][0], L[0][1]);
+  for (let k = 1; k <= TAIL_N; k++) c.lineTo(L[k][0], L[k][1]);
+  for (let k = TAIL_N; k >= 0; k--) c.lineTo(R[k][0], R[k][1]);
+  c.closePath(); c.fill(); c.stroke();
+  c.strokeStyle = dark; c.lineWidth = 2.4; c.lineCap = 'round';  // stripes across the tail
+  for (let k = 3; k < TAIL_N - 1; k += 3) { const m = 0.75; line(c, P[k][0] + (L[k][0] - P[k][0]) * m, P[k][1] + (L[k][1] - P[k][1]) * m, P[k][0] + (R[k][0] - P[k][0]) * m, P[k][1] + (R[k][1] - P[k][1]) * m); }
+  const T = P[TAIL_N], Tb = P[TAIL_N - 1], ta = Math.atan2(T[1] - Tb[1], T[0] - Tb[0]);   // a fluffy tip
+  pen(c, 1.3); c.fillStyle = tipCol; c.beginPath(); c.ellipse(T[0], T[1], o.wd * 0.95, o.wd * 0.7, ta, 0, TAU); c.fill(); c.stroke();
+  c.globalAlpha = 1;
+}
 
 /* rubber band: ties two nearby enemies together and yanks them into each other */
 function bandUpd(o, dt) {
@@ -1523,11 +1576,10 @@ function render(now) {
       const gr = c.createRadialGradient(0, 0, Math.max(1, rr - w), 0, 0, rr); gr.addColorStop(0, 'rgba(255,120,104,.95)'); gr.addColorStop(0.55, '#ffd9cf'); gr.addColorStop(1, '#ffffff');
       c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1 - q * q; c.fillStyle = gr; crescent(c, rr, a0, a1, w, f.full); c.fill();
       c.restore(); c.globalAlpha = 1;
-    } else if (f.type === 'whip') {
-      c.save(); c.translate(f.x, f.y); c.scale(f.dir, 1); const path = k => { c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(f.w * 0.5, -f.h * 1.5 * k, f.w, 0); c.quadraticCurveTo(f.w * 0.5, -f.h * 0.2 * k, 0, 0); };
-      c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5 * (1 - q); c.fillStyle = '#ffb36b'; path(1.25); c.fill();
-      const gw = c.createLinearGradient(0, -f.h * 1.2, 0, 0); gw.addColorStop(0, '#ffffff'); gw.addColorStop(1, 'rgba(255,150,80,.95)');
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1 - q * q; c.fillStyle = gw; path(1); c.fill(); c.restore(); c.globalAlpha = 1;
+    } else if (f.type === 'crack') {   // the whip crack: a white star burst with short rays
+      const r = f.r * (0.6 + 0.8 * q); c.globalAlpha = 1 - q; c.strokeStyle = '#ffffff'; c.lineWidth = 3 * (1 - q) + 1; c.lineCap = 'round';
+      for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + 0.2; line(c, f.x + Math.cos(an) * r * 0.45, f.y + Math.sin(an) * r * 0.45, f.x + Math.cos(an) * r, f.y + Math.sin(an) * r); }
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.7 * (1 - q); c.drawImage(glowSprite('#ffd27a'), f.x - r, f.y - r, r * 2, r * 2); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     } else if (f.type === 'cone') {
       const r = f.r * (0.25 + 0.75 * (1 - (1 - q) ** 2));
       c.globalAlpha = 0.28 * (1 - q); c.fillStyle = '#ff8a7a'; c.beginPath(); c.moveTo(f.x, f.y); c.arc(f.x, f.y, r, f.a - f.half, f.a + f.half); c.closePath(); c.fill();
@@ -1791,7 +1843,7 @@ function refreshAch() {
 /* level up */
 let curChoices = [], banMode = false;
 const UP_TXT = { dmg: v => `피해 +${v}`, amount: v => `개수 +${v}`, pierce: v => `관통 +${v}`, area: v => `범위 +${Math.round(v * 100)}%`, cd: v => `쿨다운 ${Math.round(v * 100)}%`, speed: v => `속도 +${Math.round(v * 100)}%`, dur: v => `지속시간 +${Math.round(v * 100)}%`,
-  bleed: v => `꽂힌 포크 피해 +${v}`, heat: v => `데우는 속도 +${Math.round(v * 100)}%`, popMul: v => `터질 때 피해 +${v}배`, vdmg: v => `덩굴 피해 +${v}`,
+  bleed: v => `꽂힌 포크 피해 +${v}`, heat: v => `데우는 속도 +${Math.round(v * 100)}%`, popMul: v => `터질 때 피해 +${v}배`, vdmg: v => `덩굴 피해 +${v}`, tipMul: v => `꼬리 끝 피해 +${v}배`,
   fear: v => `겁먹는 시간 +${v}초`, stun: v => `굳는 시간 +${v}초`, vuln: v => `더 아프게 맞음 +${Math.round(v * 100)}%`, wide: v => `빛 폭 +${Math.round(v * 100)}%` };
 const upText = u => Object.keys(u).map(k => UP_TXT[k] ? UP_TXT[k](u[k]) : '').filter(Boolean).join(', ');
 function rollChoices() {

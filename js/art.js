@@ -290,7 +290,13 @@ function icon(c, id) {
     case 'laser': c.beginPath(); c.moveTo(-13, 12); c.lineTo(-2, 1); inkStroke(c, '#9aa3b8', 4); thin(c, '#ff6b6b', 2, () => { for (let i = 0; i < 8; i++) { const q = i / 8 * TAU; line(c, 6 + cos(q) * 6, -6 + sin(q) * 6, 6 + cos(q) * 10, -6 + sin(q) * 10); } }); ell(c, 6, -6, 4.5, 4.5, '#ff6b6b'); break;
     case 'ball': ell(c, 0, 0, 11, 11, '#ff6b6b'); thin(c, '#fff', 3, () => { c.beginPath(); c.arc(-3, -14, 14, 0.6, 2.2); c.stroke(); }); dot(c, 4, 4, 2, '#ffd84d'); break;
     case 'kitten': tri(c, -9, -4, -8, -13, -2, -8, '#fff'); tri(c, 9, -4, 8, -13, 2, -8, '#fff'); ell(c, 0, 1, 11, 10, '#fff'); dot(c, -4, 0, 1.8); dot(c, 4, 0, 1.8); dot(c, -7, 4, 1.8, 'rgba(255,138,122,.7)'); dot(c, 7, 4, 1.8, 'rgba(255,138,122,.7)'); thin(c, INK, 1.5, () => { c.beginPath(); c.moveTo(-2.5, 4); c.quadraticCurveTo(-1.2, 5.6, 0, 4); c.quadraticCurveTo(1.2, 5.6, 2.5, 4); c.stroke(); }); break;
-    case 'tailwhip': c.beginPath(); c.moveTo(-14, 8); c.bezierCurveTo(-6, -12, 4, 10, 12, -8); inkStroke(c, '#ffb44a', 4); thin(c, INK, 2, () => { line(c, 10, -14, 13, -11); line(c, 15, -6, 11, -5); line(c, 6, -11, 8, -8); }); break;
+    case 'tailwhip': {   // a striped tail mid-lash, fluffy tip and a little crack star
+      const B = (t, a0, a1, a2, a3) => (1 - t) ** 3 * a0 + 3 * (1 - t) ** 2 * t * a1 + 3 * (1 - t) * t * t * a2 + t ** 3 * a3;
+      c.beginPath(); c.moveTo(-14, 11); c.bezierCurveTo(-6, -13, 4, 12, 10, -6); inkStroke(c, '#ffb44a', 6);
+      thin(c, '#e8902a', 2.2, () => { for (const t of [0.22, 0.42, 0.62, 0.8]) { const x = B(t, -14, -6, 4, 10), y = B(t, 11, -13, 12, -6), dx = B(t + 0.01, -14, -6, 4, 10) - x, dy = B(t + 0.01, 11, -13, 12, -6) - y, d = Math.hypot(dx, dy) || 1; line(c, x - dy / d * 2.6, y + dx / d * 2.6, x + dy / d * 2.6, y - dx / d * 2.6); } });
+      ell(c, 11, -8, 4, 3, '#ffd28a', -0.6);
+      thin(c, '#ffffff', 1.6, () => { line(c, 15, -14, 17, -16); line(c, 17, -10, 20, -10); line(c, 13, -15, 13, -18); });
+      break; }
     case 'sardine': tri(c, -8, 0, -15, -5, -15, 5, '#ff9f43'); ell(c, 2, 0, 11, 5, '#9fb7d9'); blob(c, 2, 2, 8, 2.4, '#e6eefc'); dot(c, 8, -1, 1.5); break;
     case 'boxtrap': box(c, -12, -6, 24, 17, 1.5, '#d9a66b'); tri(c, -12, -6, -16, -12, -1, -6, '#e8bd88'); tri(c, 12, -6, 16, -12, 1, -6, '#e8bd88'); thin(c, '#ff6b6b', 3, () => line(c, 0, -1, 0, 5)); dot(c, 0, 8.5, 1.7, '#ff6b6b'); break;
     case 'catnip': thin(c, INK, 2.5, () => line(c, 0, 13, 0, 0)); ell(c, -4, -5, 5, 9, '#6fcf6f', -0.6); ell(c, 4, -5, 5, 9, '#8fe08a', 0.6); break;
