@@ -298,7 +298,21 @@ function icon(c, id) {
       thin(c, '#ffffff', 1.6, () => { line(c, 15, -14, 17, -16); line(c, 17, -10, 20, -10); line(c, 13, -15, 13, -18); });
       break; }
     case 'sardine': tri(c, -8, 0, -15, -5, -15, 5, '#ff9f43'); ell(c, 2, 0, 11, 5, '#9fb7d9'); blob(c, 2, 2, 8, 2.4, '#e6eefc'); dot(c, 8, -1, 1.5); break;
-    case 'boxtrap': box(c, -12, -6, 24, 17, 1.5, '#d9a66b'); tri(c, -12, -6, -16, -12, -1, -6, '#e8bd88'); tri(c, 12, -6, 16, -12, 1, -6, '#e8bd88'); thin(c, '#ff6b6b', 3, () => line(c, 0, -1, 0, 5)); dot(c, 0, 8.5, 1.7, '#ff6b6b'); break;
+    case 'boxtrap': {   // a parcel bomb, not a parcel: a dark 3D box with a hazard band, a red warning sticker and a lit fuse
+      const face = (pts, fill) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) c.lineTo(q[0], q[1]); c.closePath(); c.fillStyle = fill; c.fill(); c.stroke(); };
+      face([[-13, -2], [-8, -8], [14, -8], [9, -2]], '#b98458');                // top
+      face([[9, -2], [14, -8], [14, 6], [9, 12]], '#6e4529');                   // side
+      face([[-13, -2], [9, -2], [9, 12], [-13, 12]], '#94603d');                // front
+      c.save(); c.beginPath(); c.rect(-13, 5, 22, 4.5); c.clip(); c.fillStyle = '#ffd84d'; c.fillRect(-13, 5, 22, 4.5); c.fillStyle = INK;
+      for (let x = -18; x < 12; x += 5) { c.beginPath(); c.moveTo(x, 9.5); c.lineTo(x + 2.4, 9.5); c.lineTo(x + 5.4, 5); c.lineTo(x + 3, 5); c.closePath(); c.fill(); } c.restore();
+      thin(c, INK, 1.2, () => { line(c, -13, 5, 9, 5); line(c, -13, 9.5, 9, 9.5); });
+      thin(c, '#d8b48a', 2.2, () => line(c, -2.5, -8, -7.5, -2));                // tape across the lid
+      tri(c, -9.5, 3.5, -6, -2.6 + 1.2, -2.5, 3.5, '#ff4d4d'); thin(c, '#ffffff', 1.4, () => line(c, -6, -0.4, -6, 1.4)); dot(c, -6, 2.6, 0.7, '#ffffff');   // warning sticker
+      c.beginPath(); c.moveTo(4, -5); c.bezierCurveTo(6, -10, 1, -11, 3, -15); thin(c, INK, 1.8, () => c.stroke());
+      c.beginPath(); c.moveTo(3, -21); c.quadraticCurveTo(6.5, -16.5, 3, -14.5); c.quadraticCurveTo(-0.5, -16.5, 3, -21); c.fillStyle = '#ff8a2a'; c.fill(); c.lineWidth = 1; c.stroke();
+      dot(c, 3, -16.6, 1.3, '#fff3a0');
+      thin(c, '#ffb02e', 1.3, () => { line(c, -1, -18, -3, -19.5); line(c, 7, -18, 9, -19.5); line(c, 7.5, -14.5, 9.5, -14); });
+      break; }
     case 'catnip': thin(c, INK, 2.5, () => line(c, 0, 13, 0, 0)); ell(c, -4, -5, 5, 9, '#6fcf6f', -0.6); ell(c, 4, -5, 5, 9, '#8fe08a', 0.6); break;
     case 'whisker': dot(c, 0, 0, 3, '#ff8a7a'); thin(c, INK, 2.2, () => { for (const s of [-1, 1]) { line(c, s * 5, -1, s * 15, -6); line(c, s * 5, 1, s * 15, 1); line(c, s * 5, 3, s * 15, 8); } }); break;
     case 'paw': ell(c, 0, 5, 7.5, 6, '#ff9fb0'); ell(c, -9, -3, 3.4, 4, '#ff9fb0'); ell(c, -3, -8, 3.4, 4, '#ff9fb0'); ell(c, 3.5, -8, 3.4, 4, '#ff9fb0'); ell(c, 9.5, -3, 3.4, 4, '#ff9fb0'); break;

@@ -1484,7 +1484,13 @@ function render(now) {
     else if (z.kind === 'puddle' && !z.col) drawMilk(c, z, gt);
     else if (z.kind === 'puddle') { const k = Math.min(1, (z.max - z.life) / 0.2, z.life / 0.3); c.globalAlpha = (z.col ? 0.5 : 0.8) * k; pen(c, 1.2); ell(c, z.x, z.y, z.r * k, z.r * k * 0.72, z.col || (z.slow ? '#e9f4ff' : '#ffffff')); c.globalAlpha = 1; }
     else if (z.kind === 'twister') { const k = Math.min(1, (z.max - z.life) / 0.25, z.life / 0.4); c.fillStyle = 'rgba(42,39,51,.18)'; c.beginPath(); c.ellipse(z.x, z.y, z.r * 0.75 * k, z.r * 0.26 * k, 0, 0, TAU); c.fill(); }
-    else drawIco(c, z.ico || 'boxtrap', z.x, z.y, 34);
+    else {   // parcel bomb: a red dashed warning ring on the ground and a flickering fuse, so it never reads as a pickup
+      const blink = 0.5 + 0.5 * Math.sin(gt * 9 + z.x * 0.1), armed = z.arm <= 0, R = z.r + 13;
+      c.save(); c.setLineDash([6, 4]); c.lineDashOffset = -gt * 14; c.strokeStyle = armed ? `rgba(255,77,77,${0.5 + 0.35 * blink})` : 'rgba(255,77,77,.3)'; c.lineWidth = 2.2;
+      c.beginPath(); c.ellipse(z.x, z.y + 7, R, R * 0.5, 0, 0, TAU); c.stroke(); c.restore();
+      drawIco(c, z.ico || 'boxtrap', z.x, z.y, 34);
+      if (armed) { const s = 10 + 6 * blink; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.55 + 0.4 * blink; c.drawImage(glowSprite('#ffb02e'), z.x + 2.6 - s / 2, z.y - 14.5 - s / 2, s, s); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
+    }
   }
   for (const o of G.objs) if (o.layer === 'ground' && inView(o.x, o.y, 160)) o.drw(c, o, gt);
   for (const f of G.fx) {
