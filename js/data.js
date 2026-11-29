@@ -84,9 +84,9 @@ GN.FAMILIES = ['빵집 사장님', '옆집 할머니', '신혼부부', '대학�
    (dmg/amount/pierce add; area/speed/dur add to a multiplier; cd is a fraction of the base cooldown).
    evo.set: values that replace the level 8 numbers once evolved. */
 GN.WEAPONS = {
-  claw: { name: '냥냥펀치 할퀴기', role: 'atk', desc: '바라보는 쪽을 할퀸다', base: { dmg: 10, cd: 1.1, amount: 1 },
-    ups: [{ dmg: 5 }, { amount: 1 }, { area: 0.2 }, { dmg: 5 }, { cd: -0.1 }, { dmg: 8, area: 0.1 }, { amount: 1 }],
-    evo: { name: '폭풍 할퀴기', needs: 'tail', desc: '사방을 빠르게 할퀸다', set: { full: 1, cd: 0.55, dmg: 36, area: 1.9 } } },
+  claw: { name: '냥냥펀치 할퀴기', role: 'atk', desc: '앞발을 번갈아 냥, 냥 할퀴고, 세 번째에는 멀리 닿는 펀치!', base: { dmg: 10, punchMul: 1.8, cd: 1.3, amount: 1 },
+    ups: [{ dmg: 5 }, { amount: 1 }, { area: 0.2 }, { dmg: 5, punchMul: 0.3 }, { cd: -0.1 }, { dmg: 8, area: 0.1 }, { amount: 1 }],
+    evo: { name: '폭풍 할퀴기', needs: 'tail', desc: '두 앞발이 빙글빙글 돌며 사방을 할퀸다', set: { full: 1, cd: 0.55, dmg: 36, area: 1.9 } } },
   hairball: { name: '헤어볼 표창', role: 'atk', desc: '가까운 적에게 헤어볼을 뱉는다', base: { dmg: 8, cd: 1.0, amount: 1, pierce: 1 },
     ups: [{ amount: 1 }, { dmg: 4 }, { pierce: 1 }, { amount: 1 }, { dmg: 5, cd: -0.1 }, { pierce: 1 }, { amount: 1, dmg: 5 }],
     evo: { name: '털뭉치 폭풍', needs: 'whisker', desc: '헤어볼을 쉬지 않고 쏜다', set: { cd: 0.14, amount: 1, dmg: 20, pierce: 4, rapid: 1 } } },

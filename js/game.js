@@ -504,13 +504,13 @@ function hurtPlayer(d, src) {
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /* ───────── weapons ───────── */
-function slash(ang, range, dmg, full, src = 'claw') {
+function slash(ang, range, dmg, full, src = 'claw', half = 1.15, kb = 130, fx = true) {
   const p = G.p;
   forNear(p.x, p.y, range, e => {
     const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
-    if (d < range + e.r && (full || d < 26 || angDiff(Math.atan2(dy, dx), ang) < 1.15)) hurt(e, dmg, src, dx / d * 130, dy / d * 130);
+    if (d < range + e.r && (full || d < 26 || angDiff(Math.atan2(dy, dx), ang) < half)) hurt(e, dmg, src, dx / d * kb, dy / d * kb);
   });
-  G.fx.push({ type: 'slash', x: p.x, y: p.y, ang, r: range, full, t: 0, life: 0.2 });
+  if (fx) G.fx.push({ type: 'slash', x: p.x, y: p.y, ang, r: range, full, t: 0, life: 0.2 });
 }
 function fireHair(w, S, off) {
   const p = G.p, tg = nearest(p.x, p.y, 520);
@@ -526,10 +526,17 @@ function strike(x, y, S, chain, from) {
   if (chain > 0) { const nx = nearest(x, y, 150, first); if (nx) strike(nx.x, nx.y, S, chain - 1, { x, y }); }
 }
 const FIRE = {
-  claw(w, S) {
+  claw(w, S) {   // 냥, 냥, 펀치! two swipes with alternating paws, then a straight punch that reaches further and hits harder
     const p = G.p, range = 80 * S.area, face = Math.atan2(p.fy, p.fx);
     const n = Math.max(1, S.amount), full = S.full || n >= 5;
-    if (full) slash(face, range, S.dmg, true); else for (let i = 0; i < n; i++) slash(face + i * TAU / n, range, S.dmg, false);
+    w.combo = (w.combo || 0) + 1; const punch = !full && w.combo % 3 === 0, side = w.combo % 2 ? 1 : -1;
+    if (full) { slash(face, range, S.dmg, true, 'claw', 0, 150, false); G.fx.push({ type: 'paw', ang: face, r: range, side, full: true, t: 0, life: 0.3 }); return; }
+    for (let i = 0; i < n; i++) {
+      const a = face + i * TAU / n;
+      if (punch) { slash(a, range * 1.25, S.dmg * (S.punchMul || 1.8), false, 'claw', 0.62, 320, false); sfx('hit'); }
+      else slash(a, range, S.dmg, false, 'claw', 1.15, 130, false);
+      G.fx.push({ type: 'paw', ang: a, r: punch ? range * 1.25 : range, side, punch, t: -i * 0.04, life: punch ? 0.28 : 0.3 });
+    }
   },
   hairball(w, S) {
     if (S.rapid) { for (let i = 0; i < S.amount; i++) fireHair(w, S, (i - (S.amount - 1) / 2) * 0.22); }
@@ -759,6 +766,27 @@ function drawMilk(c, z, gt) {
   if (z.tick > 0.3) { c.globalAlpha = 0.35 * k; c.strokeStyle = '#cfdcea'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(z.x, z.y, R * (1 - (z.tick - 0.3) * 3), R * 0.7 * (1 - (z.tick - 0.3) * 3), 0, 0, TAU); c.stroke(); }
   c.globalAlpha = 1;
 }
+/* a cat's paw seen from below: furry toes, pink beans, and claws out */
+function drawPaw(c, x, y, rot, s, fur) {
+  c.save(); c.translate(x, y); c.rotate(rot); pen(c, 1.3);
+  for (let i = 0; i < 4; i++) { const a = -0.75 + i * 0.5, tx = Math.cos(a) * s * 0.62, ty = Math.sin(a) * s * 0.62;   // claws past the toes
+    c.beginPath(); c.moveTo(tx + Math.cos(a) * s * 0.18 - Math.sin(a) * s * 0.07, ty + Math.sin(a) * s * 0.18 + Math.cos(a) * s * 0.07); c.lineTo(tx + Math.cos(a) * s * 0.52, ty + Math.sin(a) * s * 0.52); c.lineTo(tx + Math.cos(a) * s * 0.18 + Math.sin(a) * s * 0.07, ty + Math.sin(a) * s * 0.18 - Math.cos(a) * s * 0.07); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.stroke(); }
+  c.beginPath(); c.ellipse(-s * 0.15, 0, s * 0.55, s * 0.5, 0, 0, TAU); c.fillStyle = fur; c.fill(); c.stroke();                                    // the paw
+  for (let i = 0; i < 4; i++) { const a = -0.75 + i * 0.5; c.beginPath(); c.ellipse(Math.cos(a) * s * 0.5, Math.sin(a) * s * 0.5, s * 0.19, s * 0.17, a, 0, TAU); c.fillStyle = fur; c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(Math.cos(a) * s * 0.5, Math.sin(a) * s * 0.5, s * 0.1, s * 0.09, a, 0, TAU); c.fillStyle = '#ff9fb0'; c.fill(); }        // toes and beans
+  c.beginPath(); c.ellipse(-s * 0.1, 0, s * 0.22, s * 0.26, 0, 0, TAU); c.fillStyle = '#ff9fb0'; c.fill();                                            // the big bean
+  c.restore();
+}
+/* claw marks: three curved streaks along the swing, dark edge with a pale inside */
+function clawStreaks(c, x, y, r, a0, a1, w, alpha) {
+  if (Math.abs(a1 - a0) < 0.02) return; c.lineCap = 'round';
+  for (const k of [0.66, 0.8, 0.94]) {
+    c.globalAlpha = alpha; c.strokeStyle = INK; c.lineWidth = w + 2.2; c.beginPath(); c.arc(x, y, r * k, Math.min(a0, a1), Math.max(a0, a1)); c.stroke();
+    c.strokeStyle = '#ffe3e8'; c.lineWidth = w; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1, w * 0.4); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
 /* a newspaper twister: wind rings widening upward, sheets of paper circling them (back half dimmed, front half on top) */
 function drawTwister(c, z, gt) {
   const k = Math.min(1, (z.max - z.life) / 0.25, z.life / 0.4), R = z.r * k, Hh = z.r * 2 * k, sp = gt * 5 * z.spin, lean = Math.sin(z.wob) * R * 0.18;
@@ -1316,7 +1344,23 @@ function render(now) {
   for (const b of G.ebul) ell(c, b.x, b.y, b.r, b.r, COL.salmon);
   for (const f of G.fx) {
     if (f.t < 0) continue; const q = clamp(f.t / f.life, 0, 1);
-    if (f.type === 'slash') {
+    if (f.type === 'paw') {
+      const P = G.p, fur = CATS[G.catId].look.fur || '#ffb44a', e = 1 - (1 - Math.min(1, q / 0.55)) ** 3, fade = q < 0.55 ? 1 : 1 - (q - 0.55) / 0.45, ps = 22 * Math.sqrt(f.r / 80);
+      if (f.full) {   // the evolved flurry: two paws spinning round, leaving a ring of claw marks
+        const a = f.ang + e * TAU * f.side;
+        clawStreaks(c, P.x, P.y, f.r, f.ang, a, 3.2, fade);
+        if (q < 0.7) for (const o of [0, Math.PI]) drawPaw(c, P.x + Math.cos(a + o) * f.r * 0.78, P.y + Math.sin(a + o) * f.r * 0.78, a + o + f.side * Math.PI / 2, ps, fur);
+      } else if (f.punch) {   // the punch: the paw shoots straight out, then a star-shaped impact at the end
+        const d = f.r * (0.25 + 0.8 * e), x = P.x + Math.cos(f.ang) * d, y = P.y + Math.sin(f.ang) * d;
+        c.globalAlpha = 0.5 * fade; c.strokeStyle = '#ffffff'; c.lineCap = 'round'; for (const o of [-1, 0, 1]) { c.lineWidth = 3; line(c, P.x + Math.cos(f.ang) * f.r * 0.2 - Math.sin(f.ang) * o * 7, P.y + Math.sin(f.ang) * f.r * 0.2 + Math.cos(f.ang) * o * 7, x - Math.cos(f.ang) * ps - Math.sin(f.ang) * o * 7, y - Math.sin(f.ang) * ps + Math.cos(f.ang) * o * 7); } c.globalAlpha = 1;
+        if (q > 0.45) { const k = (q - 0.45) / 0.55, rr = 10 + 26 * k; c.globalAlpha = 1 - k; c.strokeStyle = COL.butter; c.lineWidth = 4 * (1 - k) + 1; for (let i = 0; i < 8; i++) { const an = i / 8 * TAU; line(c, x + Math.cos(an) * rr * 0.4, y + Math.sin(an) * rr * 0.4, x + Math.cos(an) * rr, y + Math.sin(an) * rr); } c.globalAlpha = 1; }
+        if (q < 0.8) drawPaw(c, x, y, f.ang, ps * 1.35, fur);
+      } else {   // a swipe: the paw sweeps across, three claw marks trailing behind it
+        const a0 = f.ang - f.side * 1.05, a = a0 + f.side * 2.1 * e;
+        clawStreaks(c, P.x, P.y, f.r, a0, a, 3.2, fade);
+        if (q < 0.7) drawPaw(c, P.x + Math.cos(a) * f.r * 0.8, P.y + Math.sin(a) * f.r * 0.8, a, ps, fur);
+      }
+    } else if (f.type === 'slash') {
       const e = 1 - (1 - q) ** 3, rr = f.r * (0.6 + 0.4 * e), w = f.r * 0.3 * (1 - q * 0.6), a0 = f.full ? 0 : -1.15, a1 = f.full ? TAU : 1.15;
       c.save(); c.translate(f.x, f.y); c.rotate(f.ang + (f.full ? q * 1.4 : (e - 0.5) * 0.5));
       c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5 * (1 - q); c.fillStyle = '#ff9d8c'; crescent(c, rr + 5, a0, a1, w + 8, f.full); c.fill();
@@ -1590,7 +1634,7 @@ function refreshAch() {
 /* level up */
 let curChoices = [], banMode = false;
 const UP_TXT = { dmg: v => `피해 +${v}`, amount: v => `개수 +${v}`, pierce: v => `관통 +${v}`, area: v => `범위 +${Math.round(v * 100)}%`, cd: v => `쿨다운 ${Math.round(v * 100)}%`, speed: v => `속도 +${Math.round(v * 100)}%`, dur: v => `지속시간 +${Math.round(v * 100)}%`,
-  tipMul: v => `꼬리 끝 피해 +${v}배` };
+  tipMul: v => `꼬리 끝 피해 +${v}배`, punchMul: v => `펀치 피해 +${v}배` };
 const upText = u => Object.keys(u).map(k => UP_TXT[k] ? UP_TXT[k](u[k]) : '').filter(Boolean).join(', ');
 function rollChoices() {
   const p = G.p, pool = [];
