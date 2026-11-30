@@ -49,7 +49,10 @@ body{background:var(--road);color:var(--ink);font-family:var(--body);overflow:hi
 #timer{font-size:30px;line-height:1;color:var(--paper);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
 .stats{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;min-width:0}
 .pill{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:3px 8px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
-#btnPause{pointer-events:auto}
+#btnPause,#btnSpeed{pointer-events:auto}
+.hudbtns{display:flex;gap:6px}
+#btnSpeed{font-variant-numeric:tabular-nums;min-width:58px}
+#btnSpeed.fast{background:var(--butter)}
 #banner{position:absolute;left:0;right:0;top:26%;text-align:center;font-family:var(--display);font-size:clamp(24px,6vw,44px);
   color:var(--butter);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none;opacity:0;padding-inline:16px;text-wrap:balance}
 #banner.show{animation:banner 2.4s ease-out}
@@ -228,7 +231,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <div class="slotcol"><div class="slots" id="slots"></div><div class="slots" id="slotsP"></div></div>
       <div id="timer">00:00</div>
       <div class="stats">
-        <button class="btn small" id="btnPause" type="button">일시정지</button>
+        <div class="hudbtns"><button class="btn small" id="btnSpeed" type="button" aria-label="게임 속도 바꾸기">1배속</button><button class="btn small" id="btnPause" type="button">일시정지</button></div>
         <span class="pill" id="kills">처치 0</span>
         <span class="pill" id="coins">동전 0</span>
         <span class="pill" id="squadPill">무리 0/6</span>
@@ -257,7 +260,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <p class="acct" id="acctRow" hidden><span id="acctName">로그인하면 다른 기기에서도 이어서 할 수 있어요</span><button class="btn small" id="btnAcct" type="button">로그인</button></p>
       <p class="wallet">모은 동전 <b id="wallet">0</b> · <span id="best"></span></p>
       <p class="sub statnote" id="statNote" hidden><span id="statText"></span> <button class="linkbtn" id="btnStats" type="button">보내지 않기</button></p>
-      <p class="sub">키보드: WASD·방향키 이동, Space 기술, Esc 일시정지 · 터치: 화면을 누른 채 끌기, 오른쪽 아래 버튼으로 기술<br>게임패드: 왼쪽 스틱·십자키 이동, A 기술·선택, B 뒤로, Start 일시정지</p>
+      <p class="sub">키보드: WASD·방향키 이동, Space 기술, F 속도, Esc 일시정지 · 터치: 화면을 누른 채 끌기, 오른쪽 아래 버튼으로 기술<br>게임패드: 왼쪽 스틱·십자키 이동, A 기술·선택, B 뒤로, Y 속도, Start 일시정지</p>
     </div>
   </div>
 
@@ -455,13 +458,13 @@ body.pad .choice.ban:focus{background:var(--salmon)}
   </div>
 </div>
 
-<script src="js/data.js"></script>
-<script src="js/art.js"></script>
-<script src="js/art2.js"></script>
-<script src="js/room.js"></script>
-<script src="js/content2.js"></script>
-<script src="js/content2-art.js"></script>
-<script src="js/maps.js"></script>
-<script src="js/game.js"></script>
+<script src="js/data.js?v=3f63b02eeb"></script>
+<script src="js/art.js?v=d77922118f"></script>
+<script src="js/art2.js?v=1510e84568"></script>
+<script src="js/room.js?v=c621424bc9"></script>
+<script src="js/content2.js?v=7f97c20e05"></script>
+<script src="js/content2-art.js?v=4adceac75c"></script>
+<script src="js/maps.js?v=bf1701617b"></script>
+<script src="js/game.js?v=1240c1115b"></script>
 </body>
 </html>

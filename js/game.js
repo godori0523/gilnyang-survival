@@ -21,7 +21,7 @@ const xpNeed = l => l < 20 ? 5 + 10 * (l - 1) : l < 40 ? 195 + 13 * (l - 20) : 4
 
 /* ───────── save ───────── */
 const SAVE_KEY = 'gilnyang-save-v2';
-const save = { coins: 0, shop: {}, cats: ['cheese'], cat: 'cheese', skill: 'jump', stage: 'alley', endless: false, ach: {}, flags: {}, unlockAll: false, mute: false,
+const save = { speed: 1, coins: 0, shop: {}, cats: ['cheese'], cat: 'cheese', skill: 'jump', stage: 'alley', endless: false, ach: {}, flags: {}, unlockAll: false, mute: false,
   home: { cats: [], adopted: [], furn: {}, companion: null, uid: 0 },
   stats: { kills: 0, coins: 0, boxes: 0, deaths: 0, runs: 0, bossKills: 0, evolved: {}, best: {}, bestLv: {}, clears: {} } };
 const SAVE_DEFAULT = JSON.stringify(save);
@@ -31,7 +31,8 @@ function loadSave(src) {
     if (src) resetSave();
     const s = src || JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!s) { const o = JSON.parse(localStorage.getItem('gilnyang-save-v1')); if (o && o.coins > 0) { save.coins = o.coins | 0; save.stats.coins = o.coins | 0; } return; }
-    for (const k of ['coins', 'cat', 'skill', 'stage', 'endless', 'unlockAll', 'mute']) if (k in s) save[k] = s[k];
+    for (const k of ['coins', 'cat', 'skill', 'stage', 'endless', 'unlockAll', 'mute', 'speed']) if (k in s) save[k] = s[k];
+    if (![1, 2, 3].includes(save.speed)) save.speed = 1;
     Object.assign(save.shop, s.shop); Object.assign(save.ach, s.ach); Object.assign(save.flags, s.flags);
     if (Array.isArray(s.cats)) save.cats = s.cats.filter(c => CATS[c]);
     if (s.home) { const h = s.home, H = save.home; H.cats = Array.isArray(h.cats) ? h.cats.filter(c => c && CATS[c.breed]) : []; H.adopted = Array.isArray(h.adopted) ? h.adopted.filter(c => c && CATS[c.breed]) : []; Object.assign(H.furn, h.furn || {}); H.companion = h.companion ?? null; H.uid = h.uid | 0; }
@@ -126,7 +127,7 @@ const choiceKey = ch => ch.kind === 'w' || ch.kind === 'p' ? ch.id : ch.kind;
 function logPick(what) { if (G && G.log && G.log.picks.length < 200) G.log.picks.push([Math.round(G.t), curChoices.map(choiceKey).join(','), what]); }
 function runSummary(end) {
   const p = G.p, r = Math.round, dmg = {}; for (const k in G.dmgBy) dmg[k] = r(G.dmgBy[k]);
-  return { v: BUILD, end, stage: G.stageId, cat: G.catId, skill: G.sk.id, endless: !!G.endless, comp: (G.squad.find(m => m.companion) || {}).breed || null,
+  return { v: BUILD, end, speed: save.speed, stage: G.stageId, cat: G.catId, skill: G.sk.id, endless: !!G.endless, comp: (G.squad.find(m => m.companion) || {}).breed || null,
     t: r(G.t), lv: G.level, won: !!G.won, killer: G.log.killer, kills: G.kills, bossKills: G.bossKills, coins: r(G.coins), boxes: G.boxes, rescues: G.rescueCount,
     revives: G.revUsed, hurt: r(G.log.hurt), hits: G.log.hits, skills: G.log.skills, maxHp: p.maxHp,
     w: p.weapons.map(w => [w.id, w.lv, w.evo ? 1 : 0]), p: p.passives.map(s => [s.id, s.lv]), order: G.log.order, picks: G.log.picks, evo: G.log.evo, dmg,
@@ -1752,7 +1753,7 @@ function setHud(on) { $('#hud').hidden = !on; $('#skillWrap').hidden = !on; }
 function startRun() {
   if (!save.cats.includes(save.cat)) save.cat = 'cheese'; if (!unlocked('stage', save.stage)) save.stage = 'alley';
   initAudio(); if (AC && AC.state === 'suspended') AC.resume();
-  newRun(); renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); resume();
+  newRun(); renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); speedLabel(); resume();
 }
 /* ───────── developer mode: a boss practice range ─────────
    Opened by tapping the title five times (or #dev in the address) and entering the developer passcode once per device.
@@ -1826,7 +1827,7 @@ function startDev() {
   G.need = Infinity; G.pendingLv = 0; G.t = T0; G.waveMin = -1;
   G.nextBoss = G.nextElite = G.nextProp = G.nextRescue = G.nextHorde = 1e9; G.nextSwarm = T0 + 45; G.nextDash = C.mobs ? T0 + 20 : 1e9;
   G.bossN = C.phase; const b = spawn(C.boss, { hpMul: [1, 2.6, 5][C.phase - 1], dist: 340 }); b.final = false; G.boss = b;
-  renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); resume();
+  renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); speedLabel(); resume();
   banner(ENEMIES[C.boss].name + ' 등장!'); sfx('warn');
 }
 function devFinish() {
@@ -1838,12 +1839,15 @@ function devFinish() {
   if (G.won) sfx('win');
   openDev(); $('#devList').scrollTop = 0; $('#ovDev .panel').scrollIntoView && $('#ovDev').scrollTo(0, 0);
 }
+/* game speed: 1x, 2x or 3x, kept between runs */
+function speedLabel() { const b = $('#btnSpeed'); if (!b) return; b.textContent = `${save.speed}배속`; b.classList.toggle('fast', save.speed > 1); }
+function cycleSpeed() { save.speed = save.speed % 3 + 1; writeSave(true); speedLabel(); toast(`게임 속도 ${save.speed}배`); }
 function toggleMute() { save.mute = !save.mute; writeSave(); muteLabel(); }
 
 /* ───────── input ───────── */
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
-  if (state === 'play') { if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return; } if (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'KeyK') { e.preventDefault(); useSkill(); return; } if (e.code.startsWith('Arrow')) e.preventDefault(); input.keys.add(e.code); }
+  if (state === 'play') { if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return; } if (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'KeyK') { e.preventDefault(); useSkill(); return; } if (e.code === 'KeyF') { cycleSpeed(); return; } if (e.code.startsWith('Arrow')) e.preventDefault(); input.keys.add(e.code); }
   else if (state === 'pause') { if (e.code === 'Escape' || e.code === 'KeyP') resume(); }
   else if (state === 'levelup') { const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code]; if (n !== undefined) pickChoice(n); }
 });
@@ -1910,6 +1914,7 @@ function pollPad(now) {
   if (state === 'play') {
     input.pad = (hx || hy) ? { x: hx / Math.hypot(hx, hy), y: hy / Math.hypot(hx, hy) } : (ax || ay) ? { x: ax, y: ay } : null;
     if (down(9) || down(8)) pause();
+    else if (down(3)) cycleSpeed();
     else if (down(0) || down(2) || down(5) || down(7)) useSkill();
   } else {
     input.pad = null;
@@ -1947,6 +1952,7 @@ on('#btnAcct', () => {
   logoutArm = performance.now() + 3000; acctLabel(); setTimeout(acctLabel, 3100);
 });
 on('#btnLoginBack', toTitle);
+on('#btnSpeed', e => { e.currentTarget.blur(); cycleSpeed(); });
 on('#btnStats', () => { statsOff = !statsOff; try { localStorage.setItem(STATS_OFF_KEY, statsOff ? '1' : '0'); } catch (e) { /* this session only */ } statNote(); });
 document.querySelector('#ovTitle h1').addEventListener('click', () => {
   const now = performance.now(); DEV.taps = DEV.taps.filter(t => now - t < 2500); DEV.taps.push(now);
@@ -2001,7 +2007,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
   pollPad(now);
-  if (state === 'play' && G) { if (G.hitstop > 0) G.hitstop -= dt; else update(dt); if (G && state !== 'over') updateHud(); }
+  if (state === 'play' && G) { for (let k = 0; k < (save.speed || 1) && state === 'play' && G; k++) { if (G.hitstop > 0) G.hitstop -= dt; else update(dt); } if (G && state !== 'over') updateHud(); }
   render(now);
   drawHomeCanvases(now);
   requestAnimationFrame(frame);
