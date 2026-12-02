@@ -3,6 +3,8 @@
 길고양이가 골목의 위험을 버티며 갇힌 고양이를 구해 무리를 만들고, 아지트에서 돌본 뒤 입양 보내는 자동공격 생존 게임입니다.
 이미지와 음악 파일 없이 브라우저 캔버스로 모든 그림과 효과음을 만듭니다.
 
+> 이어서 작업하는 사람(또는 AI)은 먼저 [AGENTS.md](AGENTS.md)를 읽어 주세요.
+
 ## 구조
 
 | 경로 | 내용 |
@@ -17,6 +19,8 @@
 | `js/game.js` | 게임 로직 전체 |
 | `functions/api/[[route]].js` | 계정 서버: 로그인·기록 저장 (Cloudflare Pages Functions + D1) |
 | `_headers` | Cloudflare Pages 캐시 설정 |
+| `tools/` | 테스트·밸런스 도구 (헤드리스 브라우저, 사이트와 무관) |
+| `AGENTS.md` | 작업 인계 문서 |
 
 ## 배포 (Cloudflare Pages)
 

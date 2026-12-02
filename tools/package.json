@@ -1,0 +1,12 @@
+{
+  "name": "gilnyang-survival-tools",
+  "private": true,
+  "description": "Test and balance tools for 길냥이 서바이벌 (headless browser). Not part of the site.",
+  "scripts": {
+    "smoke": "node smoke.js",
+    "sim": "node sim.js",
+    "difficulty": "node difficulty.js",
+    "weapons": "node weapons.js"
+  },
+  "devDependencies": { "playwright": "^1.48.0" }
+}
