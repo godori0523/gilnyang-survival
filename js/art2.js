@@ -139,26 +139,26 @@ const catSheet = document.getElementById('catSheet');
 // Each row contains this cat's complete poses in frame order.
 const catRows = 'abyssinian bengal black bombay calico cream fatty gold kit mackerel mainecoon munchkin norwegian persian ragdoll russian scottish siam silver snow sphynx tortie tux'.split(' ');
 const spriteRows = new Map();
-const CAT_CELL = 96;
+const CAT_CELL = 144;
 
 function catFrame(t, moving, pose, cheese) {
   if (pose?.attack && pose.effort > 0) {
-    if (pose.effort > 0.82 || pose.effort < 0.18) return 8;
-    return 8 + pose.attack;
+    if (pose.effort > 0.82 || pose.effort < 0.18) return cheese ? 8 : 6;
+    return (cheese ? 8 : 6) + pose.attack;
   }
-  if (pose?.hurt > 0.25) return 8;
+  if (pose?.hurt > 0.25) return cheese ? 8 : 6;
   if ((pose?.gait ?? Number(moving)) > 0.14) {
     const cycle = (pose?.step ?? t * 14) / TAU;
-    return 2 + Math.floor((cycle - Math.floor(cycle)) * 6);
+    return 2 + Math.floor((cycle - Math.floor(cycle)) * (cheese ? 6 : 4));
   }
   if (cheese && (pose?.mood === 'sleep' || pose?.mood === 'happy')) return 1;
   if (!cheese) {
     switch (pose?.mood) {
-      case 'sleep': return 12;
-      case 'happy': return 13;
-      case 'curious': return 14;
-      case 'groom': return 15 + Math.floor(t * 6 * 4 / TAU) % 4;
-      case 'knead': return 19 + Math.floor(t * 8 * 4 / TAU) % 4;
+      case 'sleep': return 10;
+      case 'happy': return 11;
+      case 'curious': return 12;
+      case 'groom': return 13 + Math.floor(t * 3) % 2;
+      case 'knead': return 15;
     }
   }
   return t % 4.6 > 4.46 ? 1 : 0;
@@ -174,7 +174,9 @@ function drawCat(c, K, t, moving, pose) {
   const row = spriteRows.get(K);
   if (row !== undefined && catSheet?.naturalWidth) {
     const frame = catFrame(t, moving, pose, false);
-    c.drawImage(catSheet, frame * CAT_CELL, row * CAT_CELL, CAT_CELL, CAT_CELL, -32, -34, 64, 64);
+    const size = K.small || 1;
+    const press = frame === 15 ? 1 - 0.035 * (1 + sin(t * 8)) : 1;
+    c.drawImage(catSheet, frame * CAT_CELL, row * CAT_CELL, CAT_CELL, CAT_CELL, -30 * size, 11 - 50 * size * press, 60 * size, 60 * size * press);
     return;
   }
   const size = K.small || 1;
