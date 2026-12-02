@@ -1,10 +1,10 @@
-/* 길냥이 서바이벌 — character art: thin outlines, cel shading, more detail.
+/* 길냥이 서바이벌 — storybook characters with fine ink and matte cel shading.
    Same coordinate space as art.js. install() swaps these drawings into the game. */
 (() => {
 'use strict';
 const GN = window.GN, TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos, abs = Math.abs;
-const DARK = '#2a2330', PINK = '#f2b3bf', ORG = '#f08a3c';
-const ST = { lw: 1.2, ink: '#3b3442', tint: false };   // tint: outline takes a darker shade of each fill
+const DARK = '#30232c', PINK = '#dc9e9d', ORG = '#df964f';
+const ST = { lw: 1.25, ink: '#43313b', tint: false };   // tint: outline takes a darker shade of each fill
 
 const shadeCache = {};
 function shade(hex, k) {
@@ -12,8 +12,8 @@ function shade(hex, k) {
   let r, g, b;
   if (hex[0] === '#') { let h = hex.slice(1); if (h.length === 3) h = h.split('').map(x => x + x).join(''); const n = parseInt(h, 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
   else { const m = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(hex); if (!m) return hex; r = +m[1]; g = +m[2]; b = +m[3]; }
-  const f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
-  r = f(r); g = f(g); b = f(b); if (k < 0) b = Math.min(255, b + Math.round(-k * 34));   // shadows lean violet
+  const blend = (channel, light, dark) => Math.round(k < 0 ? channel + (channel - dark) * k : channel + (light - channel) * k);
+  r = blend(r, 255, 52); g = blend(g, 236, 39); b = blend(b, 218, 66);
   return shadeCache[key] = `rgb(${r},${g},${b})`;
 }
 function ol(c, fill, col) { c.lineWidth = ST.lw; c.strokeStyle = col || (ST.tint ? shade(fill, -0.45) : ST.ink); c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); }
@@ -22,15 +22,15 @@ function E(c, x, y, rx, ry, fill, rot = 0, flat = false) {
   c.save(); c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU);
   if (flat) { c.fillStyle = fill; c.fill(); }
   else {
-    c.fillStyle = shade(fill, -0.17); c.fill(); c.clip();
+    c.fillStyle = shade(fill, -0.23); c.fill(); c.clip();
     c.beginPath(); c.ellipse(x - rx * 0.1, y - ry * 0.2, rx, ry, rot, 0, TAU); c.fillStyle = fill; c.fill();
-    c.globalAlpha = 0.36; c.beginPath(); c.ellipse(x - rx * 0.3, y - ry * 0.45, rx * 0.36, ry * 0.2, rot - 0.3, 0, TAU); c.fillStyle = shade(fill, 0.3); c.fill(); c.globalAlpha = 1;
+    c.globalAlpha *= 0.62; c.beginPath(); c.ellipse(x - rx * 0.3, y - ry * 0.45, rx * 0.36, ry * 0.15, rot - 0.2, 0, TAU); c.fillStyle = shade(fill, 0.32); c.fill();
   }
   c.restore(); c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); ol(c, fill);
 }
 /* shaded free shape: path() must begin its own path */
 function S(c, path, fill, inner) {
-  c.save(); path(); c.fillStyle = shade(fill, -0.17); c.fill(); c.clip();
+  c.save(); path(); c.fillStyle = shade(fill, -0.23); c.fill(); c.clip();
   c.save(); c.translate(-0.8, -1.5); path(); c.fillStyle = fill; c.fill(); c.restore();
   if (inner) inner(); c.restore(); path(); ol(c, fill);
 }
@@ -54,7 +54,7 @@ function wheel(c, x, y, r, a) { E(c, x, y, r, r, '#3d3d49'); B(c, x, y, r * 0.42
 
 /* ───────── cat ───────── */
 const LOOK2 = {
-  cheese: { fur: '#f6a94a', belly: '#fff4e0', muzzle: '#fff4e0', socks: '#fff4e0', ear: '#f6a94a', stripes: '#d7802b', eye: '#8ccf5a', tnr: true },
+  cheese: { fur: '#f1a451', belly: '#ffecd0', muzzle: '#ffecd0', socks: '#ffecd0', ear: '#f1a451', stripes: '#b96c3b', eye: '#9cb66b', tnr: true },
   tux: { fur: '#484852', belly: '#ffffff', muzzle: '#ffffff', socks: '#ffffff', ear: '#484852', eye: '#f4c542', dark: true },
   calico: { fur: '#fffaf2', ear: '#f6a94a', patches: true, eye: '#d9a13a', tip: '#484852' },
   mackerel: { fur: '#a9b0be', belly: '#f3f5fa', muzzle: '#f3f5fa', socks: '#f3f5fa', ear: '#a9b0be', stripes: '#646b7e', eye: '#9ed36a', tnr: true },
@@ -72,67 +72,272 @@ function leg(c, x, y, col, sock, short) {
   E(c, x + 0.6, y + 2.7, 3.3, 2.1, sock || col, 0, true);
   L(c, 'rgba(42,35,48,.45)', 0.6, x - 0.2, y + 2.6, x - 0.2, y + 4.2); L(c, 'rgba(42,35,48,.45)', 0.6, x + 1.6, y + 2.6, x + 1.6, y + 4.2);
 }
-function drawCat(c, K, t, moving) {
-  const k = K.small || 1, fat = K.fat || 1; c.save(); c.scale(k, k);
-  const fur = K.fur, dy = K.short ? 3 : 0, bob = moving ? sin(t * 14) * 1.2 : sin(t * 3) * 0.5, st = moving ? sin(t * 14) * (K.short ? 2 : 3.2) : 0, hy = bob + dy;
-  const legCol = K.points || fur, far = shade(legCol, -0.22), tw = sin(t * (moving ? 9 : 4)) * 3;
-  const tailCol = K.points || (K.patches ? '#484852' : fur), by = 3 + bob * 0.3 + dy, bry = 8.6 * (1 + (fat - 1) * 0.5);
-  // tail
-  c.save(); c.translate(0, dy);
-  c.beginPath(); c.moveTo(-11 * fat, 4); c.bezierCurveTo(-21 * fat, 6, -25 * fat, -4 + tw, -19 * fat, -13 + tw * 0.5); tube(c, tailCol, K.bald ? 2.2 : K.fluff ? 6 : 4);
-  if (K.stripes) { L(c, K.stripes, 1.4, -16.5 * fat, 2.8, -17.5 * fat, 6.6); L(c, K.stripes, 1.4, -20.4 * fat, -1 + tw * 0.5, -23.8 * fat, 0.6 + tw * 0.5); L(c, K.stripes, 1.4, -19.8 * fat, -7.5 + tw * 0.6, -23 * fat, -8.4 + tw * 0.6); }
-  if (K.tip) B(c, -19 * fat, -13 + tw * 0.5, 2, 2, K.tip);
+function stripe(c, col, x, y, dx, dy, width) {
+  c.beginPath();
+  c.moveTo(x - width, y);
+  c.quadraticCurveTo(x + dx * 0.3 - width * 0.6, y + dy * 0.7, x + dx, y + dy);
+  c.quadraticCurveTo(x + dx * 0.9 + width * 0.8, y + dy * 0.4, x + width, y);
+  c.closePath();
+  c.fillStyle = col;
+  c.fill();
+}
+
+function catPaw(c, x, y, fur, sock, short) {
+  rr(c, x - 2.8, y - (short ? 3.5 : 5.8), 5.8, short ? 6.2 : 8.5, 2.7);
+  c.fillStyle = fur;
+  c.fill();
+  ol(c, fur);
+  const paw = sock || fur;
+  E(c, x + 0.9, y + 1.5, 3.35, 2.6, paw, -0.08, true);
+  L(c, shade(paw, -0.38), 0.62, x + 1.9, y + 2.1, x + 1.9, y + 3.2);
+}
+
+function catEar(c, x, y, fur, inner, lean, clipped, folded) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(lean);
+  const top = folded ? -5.8 : -9.1;
+  S(c, () => {
+    c.beginPath();
+    c.moveTo(-4.4, 0.5);
+    if (clipped) {
+      c.quadraticCurveTo(-6, -5.2, -5.2, -9);
+      c.lineTo(-1.2, -9.8);
+    } else {
+      c.quadraticCurveTo(-6.2, top + 1.5, -4.2, top);
+      c.quadraticCurveTo(-2, top - 1.8, 1.8, top + 3);
+    }
+    c.quadraticCurveTo(4.5, -5.4, 5.8, -0.6);
+    c.closePath();
+  }, fur, () => {
+    if (folded) {
+      L(c, shade(fur, -0.28), 1, -3.6, -4.6, 0.4, -3.3, 2.6, -3.8);
+    } else {
+      c.beginPath();
+      c.moveTo(-3, -1.5);
+      c.quadraticCurveTo(-4, -6, -2.8, -7.2);
+      c.quadraticCurveTo(0.5, -5.5, 2.5, -2.5);
+      c.fillStyle = inner;
+      c.fill();
+    }
+  });
   c.restore();
-  // far legs
-  leg(c, -9 - st, 8, far, K.socks ? shade(K.socks, -0.14) : null, K.short); leg(c, 4.5 + st, 8, far, K.socks ? shade(K.socks, -0.14) : null, K.short);
-  // body
-  E(c, -3, by, 12 * fat, bry, fur);
-  clipE(c, -3, by, 12 * fat - 0.6, bry - 0.6, 0, () => {
-    if (K.belly) B(c, -1, by + 7.5, 10 * fat, 4.6, K.belly);
-    if (K.patches) { B(c, -10, by - 4, 6.5, 5.5, '#484852', 0.4); B(c, 1, by - 6, 5.5, 4, '#f6a94a'); B(c, -3, by + 7, 4, 3, '#f6a94a'); }
-    if (K.stripes) { L(c, K.stripes, 1.7, -10.5, by - 9, -9.6, by - 2.6); L(c, K.stripes, 1.7, -6.4, by - 10, -6, by - 3.6); L(c, K.stripes, 1.7, -2.2, by - 10, -2.2, by - 4.4); }
-    if (K.spots) for (const [x, y, r] of [[-11, -3, 2], [-6.5, -6, 1.7], [-2, -2.5, 2.1], [-8, 2, 1.6], [2, -6.5, 1.5], [-13, 3, 1.4], [3, 0, 1.3]]) B(c, x, by + y, r * 1.1, r, K.spots, 0.3);
-    if (K.bald) { L(c, shade(fur, -0.2), 0.8, -9, by - 3, -6, by - 1); L(c, shade(fur, -0.2), 0.8, -4, by - 4, -1, by - 2); L(c, shade(fur, -0.2), 0.8, -8, by + 2, -4, by + 3); }
-  });
-  // chest fluff
-  if (K.belly) flat(c, K.belly, 3.5, by - 3, 8.6, by + 0.4, 6.2, by + 1.6, 8.4, by + 4.2, 5, by + 5.2, 2.4, by + 2);
-  if (K.fluff) poly(c, K.belly || shade(fur, 0.18), 1.5, by - 6, 11, by - 3.5, 8.6, by - 0.8, 11.4, by + 2, 7.6, by + 3.6, 9, by + 6.6, 3.4, by + 4);
-  // near legs
-  leg(c, -6 + st, 9, legCol, K.socks, K.short); leg(c, 6.5 - st, 9, legCol, K.socks, K.short);
-  // ears (a clipped far ear marks a neutered street cat)
-  const earL = K.patches ? '#484852' : K.ear;
-  if (K.fold) { poly(c, earL, -1.6, -11.5 + hy, 1.4, -16.2 + hy, 5.2, -13.4 + hy, 2.6, -12 + hy); poly(c, K.ear, 10.4, -14 + hy, 14.6, -16.4 + hy, 16.2, -11.8 + hy, 13, -12.4 + hy); }
-  else {
-  if (K.tnr) poly(c, earL, -3, -10 + hy, -1.8, -17.8 + hy, 1.4, -19 + hy, 6, -14 + hy); else poly(c, earL, -3, -10 + hy, -1, -21 + hy, 6, -14 + hy);
-  flat(c, '#ffb3bd', -1.3, -12 + hy, -0.6, -17 + hy, 3.4, -14 + hy);
-  poly(c, K.ear, 9, -14 + hy, 15.5, -21 + hy, 17, -9.5 + hy); flat(c, '#ffb3bd', 11, -13.6 + hy, 15, -18.6 + hy, 15.8, -11.5 + hy);
+}
+
+function curvedLid(c, x, y, col, lift) {
+  c.beginPath();
+  c.moveTo(x - 2.4, y);
+  c.quadraticCurveTo(x, y + lift, x + 2.4, y);
+  c.strokeStyle = col;
+  c.lineWidth = 1.05;
+  c.lineCap = 'round';
+  c.stroke();
+}
+
+function drawCat(c, K, t, moving, pose) {
+  const size = K.small || 1;
+  const fat = K.fat || 1;
+  const fur = K.dark ? shade(K.fur, 0.13) : K.fur;
+  const legFur = K.points || fur;
+  const tailFur = K.points || (K.patches ? '#514751' : fur);
+  const short = K.short;
+  const mood = pose?.mood;
+  const sleep = mood === 'sleep';
+  const happy = mood === 'happy';
+  const curious = mood === 'curious';
+  const groom = mood === 'groom';
+  const knead = mood === 'knead';
+  const care = groom || knead;
+  const attack = pose?.attack || 0;
+  const effort = pose?.effort || 0;
+  const farReach = attack === 2 ? effort * 1.8 : 0;
+  const nearReach = attack && attack !== 2 ? effort * (attack === 3 ? 3.5 : 1.65) : 0;
+  const hurt = pose?.hurt || 0;
+  const gait = sleep || care ? 0 : (pose?.gait ?? (moving ? 1 : 0));
+  const phase = t * (short ? 18 : 15);
+  const stride = sin(phase) * (short ? 2.6 : 4.1) * gait;
+  const lift = cos(phase) * 1.9 * gait;
+  const breath = sin(t * (sleep ? 2.6 : 3.8));
+  const carePhase = care ? sin(t * (groom ? 6 : 8)) : 0;
+  const groomLift = groom ? 0.58 + carePhase * 0.32 : 0;
+  const bob = -abs(sin(phase)) * 1.7 * gait + breath * 0.55 * (1 - gait);
+  const crouch = (short ? 2.2 : 0) + (sleep ? 3.7 : care ? 1.25 : 0) + effort * (attack === 3 ? -1.1 : 1.1);
+  const tailSwing = sin(t * 9 - 0.75) * 3.8 * gait + sin(t * 4 - 0.75) * 2.25 * (1 - gait);
+  const bodyY = 3 + bob * 0.5 + crouch;
+  const bodyRx = (11.15 + 0.8 * gait + (sleep ? 0.9 : 0)) * fat;
+  const bodyRy = 8.45 + (fat - 1) * 4.8 + breath * 0.23 - (sleep ? 2.5 : 0);
+  const headX = 6.5 + 0.8 * gait + effort * (attack === 3 ? 3.2 : attack === 1 ? -0.9 : 1.2) - hurt * 2;
+  const headY = -5.2 + bob + crouch + 0.9 * gait - (curious ? 0.8 : 0) + groomLift * 1.45;
+  const tailWidth = K.bald ? 2.5 : K.fluff ? 6.5 : 5.1;
+  const tailTipX = -18.6 - (fat - 1) * 3.8;
+  const tailTipY = (sleep ? 2 : -14.8) + tailSwing * 0.65;
+
+  c.save();
+  c.scale(size, size);
+  // Tail trails a beat behind the legs and follows the lower silhouette at rest.
+  c.save();
+  c.translate(0, crouch * 0.48);
+  c.beginPath();
+  c.moveTo(-11.5 * fat, 5);
+  c.bezierCurveTo(-21.8, 7.1, -25.5, -7 + tailSwing, tailTipX, tailTipY);
+  tube(c, tailFur, tailWidth);
+  if (K.stripes) {
+    L(c, K.stripes, 1.6, -16.6 - (fat - 1) * 5, 4.1, -16.4 - (fat - 1) * 5, 7.2);
+    L(c, K.stripes, 1.7, -20.6, 0.6 + tailSwing * 0.48, -23, 2.1 + tailSwing * 0.48);
+    L(c, K.stripes, 1.7, tailTipX - 0.15, tailTipY + (sleep ? 1.4 : 3.7), tailTipX - 3.25, tailTipY + (sleep ? 2.2 : 2.6));
   }
-  // cheek tuft, head
-  if (!K.bald) poly(c, fur, 17.2, -5 + hy, 20.6, -2 + hy, 16.4, -0.4 + hy);
-  if (K.fluff) { poly(c, fur, 17.4, -8 + hy, 22.4, -4.6 + hy, 18.6, -3 + hy, 21.6, 0.6 + hy, 16, 0.8 + hy); poly(c, fur, -3, -8 + hy, -7.4, -4 + hy, -3.6, -2.6 + hy, -6, 0.6 + hy, -1.6, 1 + hy); }
-  E(c, 7, -5.5 + hy, 11, 9.6, fur);
-  clipE(c, 7, -5.5 + hy, 10.4, 9, 0, () => {
-    if (K.patches) { B(c, 0, -12 + hy, 6.5, 6.5, '#484852'); B(c, 15, -12 + hy, 6.5, 6.5, '#f6a94a'); }
-    if (K.points) B(c, 8.5, -2.5 + hy, 7.5, 6.5, K.points);
-    if (K.spots) for (const [x, y, r] of [[3, -13, 1.2], [9, -14, 1.1], [14, -12, 1.2], [1, -9, 0.9]]) B(c, x, y + hy, r, r * 0.85, K.spots);
-    if (K.muzzle) B(c, 8.6, 1 + hy, 7.6, 5.4, K.muzzle);
-    if (K.stripes) { L(c, K.stripes, 1.4, 5.2, -15 + hy, 5.8, -11.8 + hy); L(c, K.stripes, 1.4, 8.6, -15.6 + hy, 8.6, -11.8 + hy); L(c, K.stripes, 1.4, 12, -15 + hy, 11.4, -11.8 + hy); L(c, K.stripes, 1.2, -3, -6.4 + hy, -0.2, -5.4 + hy); L(c, K.stripes, 1.2, 19.6, -6.4 + hy, 17, -5.4 + hy); }
-    if (K.bald) { L(c, shade(fur, -0.2), 0.8, 4.6, -13 + hy, 7.4, -12.2 + hy); L(c, shade(fur, -0.2), 0.8, 9.6, -12.2 + hy, 12.6, -13 + hy); L(c, shade(fur, -0.2), 0.8, 6, -10.8 + hy, 11, -10.8 + hy); }
+  if (K.tip) B(c, tailTipX, tailTipY, tailWidth * 0.44, tailWidth * 0.46, K.tip);
+  c.restore();
+
+  if (!sleep) {
+    const far = shade(legFur, -0.3);
+    const farSock = K.socks ? shade(K.socks, -0.25) : null;
+    catPaw(c, -7.7 - stride, 8.9 - Math.max(0, lift), far, farSock, short);
+    const farLift = Math.max(0, -lift) + (knead ? Math.max(0, -carePhase) * 2.8 : farReach * 1.25);
+    catPaw(c, 6.1 + stride + farReach + (knead ? 3.15 : 0), 8.6 - farLift, far, farSock, short);
+  }
+  E(c, -4.1, bodyY, bodyRx, bodyRy, fur, 0, true);
+  clipE(c, -4.1, bodyY, bodyRx, bodyRy, 0, () => {
+    B(c, -3.5, bodyY + bodyRy * 0.89, bodyRx * 1.04, bodyRy * 0.66, shade(fur, -0.19), -0.14);
+    B(c, -7.2, bodyY - bodyRy * 0.57, bodyRx * 0.56, bodyRy * 0.16, shade(fur, K.dark ? 0.24 : 0.2), -0.15);
+    if (K.belly) B(c, -0.3, bodyY + bodyRy * 1.2, bodyRx * 0.91, bodyRy * 0.67, K.belly);
+    if (K.stripes) {
+      stripe(c, K.stripes, -12.4, bodyY - bodyRy, 3.1, bodyRy * 1.13, 2.15);
+      stripe(c, K.stripes, -7.2, bodyY - bodyRy, 2.4, bodyRy * 1.03, 1.8);
+      stripe(c, K.stripes, -2.8, bodyY - bodyRy, 1.4, bodyRy * 0.7, 1.35);
+    }
+    if (K.patches) {
+      B(c, -13.8, bodyY - 3.9, 8.5, 6, '#534650', -0.18);
+      B(c, -3.2, bodyY - 6, 6.2, 4.8, '#e89a53', 0.15);
+      B(c, -3.9, bodyY + 7.8, 5.4, 3.3, '#e89a53', 0.28);
+    }
+    if (K.spots) {
+      for (const [x, y, r] of [[-10.8, -4, 2.2], [-5.8, -5.3, 1.65], [-8.1, 0.5, 1.9], [-13.2, 1.5, 1.6], [-3, 1.3, 2], [-10.7, 4, 1.5]]) {
+        B(c, x, bodyY + y, r * 1.21, r, K.spots, 0.32);
+      }
+    }
+    if (K.bald) {
+      const crease = shade(fur, -0.22);
+      L(c, crease, 0.75, -11.3, bodyY - 2.9, -8.2, bodyY - 1.4);
+      L(c, crease, 0.75, -9.8, bodyY, -6.8, bodyY + 1.4);
+    }
   });
-  // muzzle, nose, mouth
-  const mz = K.muzzle || (K.points ? shade(K.points, 0.16) : shade(fur, K.dark ? 0.14 : 0.35));
-  B(c, 6.4, -1.5 + hy, 2.9, 2.3, mz); B(c, 10.8, -1.5 + hy, 2.9, 2.3, mz);
-  flat(c, '#f28a94', 7.5, -4.4 + hy, 9.7, -4.4 + hy, 8.6, -3 + hy);
-  c.beginPath(); c.moveTo(8.6, -3 + hy); c.lineTo(8.6, -2.2 + hy); c.quadraticCurveTo(7.4, -0.6 + hy, 6, -1.7 + hy); c.moveTo(8.6, -2.2 + hy); c.quadraticCurveTo(9.8, -0.6 + hy, 11.2, -1.7 + hy);
-  c.strokeStyle = (K.dark && !K.muzzle) || K.points ? '#d6d3e0' : DARK; c.lineWidth = 0.9; c.lineCap = 'round'; c.stroke();
-  // eyes, lids, blush, whiskers
-  const iris = K.eye || '#9ed36a';
-  eye(c, 3.6, -7 + hy, 2.5, iris); eye(c, 12.8, -7 + hy, 2.5, K.eye2 || iris);
-  c.beginPath(); c.arc(3.6, -6.6 + hy, 3, Math.PI * 1.12, Math.PI * 1.88); c.moveTo(12.8 - 3 * 0.93, -6.6 + hy - 1.1); c.arc(12.8, -6.6 + hy, 3, Math.PI * 1.12, Math.PI * 1.88); c.strokeStyle = DARK; c.lineWidth = 1.1; c.stroke();
-  B(c, 0.4, -2.4 + hy, 2, 1.3, 'rgba(255,110,125,.4)'); B(c, 16.6, -2.4 + hy, 2, 1.3, 'rgba(255,110,125,.4)');
-  const wc = K.dark || K.points ? 'rgba(255,255,255,.85)' : 'rgba(42,35,48,.5)';
-  L(c, wc, 0.6, 1.2, -2.6 + hy, -3.6, -3.8 + hy); L(c, wc, 0.6, 1, -1.8 + hy, -4, -1.7 + hy); L(c, wc, 0.6, 1.4, -1 + hy, -3.2, 0.2 + hy);
-  L(c, wc, 0.6, 16.2, -2.6 + hy, 23.4, -4.2 + hy); L(c, wc, 0.6, 16.4, -1.8 + hy, 24, -1.6 + hy); L(c, wc, 0.6, 16, -1 + hy, 22.8, 0.8 + hy);
+  if (K.fluff) {
+    poly(c, K.belly || shade(fur, 0.17), 1, bodyY - 5, 11.5, bodyY - 2, 10, bodyY + 0.4, 12, bodyY + 2, 8, bodyY + 3.5, 9, bodyY + 6.6, 4.4, bodyY + 7, 0.4, bodyY + 3.6);
+  }
+  if (sleep) {
+    E(c, 4.4, 12.2, 4.7, 2.45, K.socks || legFur, 0.02, true);
+    E(c, -7.2, 12.7, 5.3, 2.3, K.socks || legFur, -0.08, true);
+  } else {
+    catPaw(c, -8.8 + stride, 10.5 - Math.max(0, -lift), legFur, K.socks, short);
+    if (!groom) {
+      const nearLift = Math.max(0, lift) + (knead ? Math.max(0, carePhase) * 3 : nearReach * 0.8);
+      catPaw(c, 6.8 - stride + nearReach + (knead ? 2.5 : 0), 10.5 - nearLift, legFur, K.socks, short);
+    }
+  }
+
+  c.save();
+  c.translate(headX, headY);
+  c.rotate(effort * (attack === 1 ? -0.17 : attack === 2 ? 0.12 : 0.09) - hurt * 0.16 + (curious ? -0.11 : 0) + groomLift * 0.15);
+  c.scale(K.small ? 1.09 : 1, K.bald ? 0.97 : 1);
+  const ear = K.dark && !K.points ? fur : K.ear || fur;
+  const flick = gait < 0.1 && (t + 0.6) % 7 < 0.3 ? sin(t * 33) * 0.14 : 0;
+  const earPink = K.dark ? '#b67c89' : '#e9a0a0';
+  catEar(c, -6.3, -6.9, K.patches ? '#534650' : ear, earPink, -0.17 + flick, K.tnr, K.fold);
+  catEar(c, 7.2, -6.1, ear, earPink, 0.23 - hurt * 0.3, false, K.fold);
+
+  const head = () => {
+    c.beginPath();
+    c.moveTo(-10.65, -2.2);
+    c.bezierCurveTo(-10.65, -8.1, -5.65, -10.5, 0.05, -10.3);
+    c.bezierCurveTo(7.2, -10.2, 10.5, -6.1, 10.95, -2.8);
+    if (K.fluff) c.lineTo(13.1, -0.7);
+    c.bezierCurveTo(12.1, 0.45, 12.5, 1.4, 12, 2.55);
+    if (K.fluff) c.lineTo(13.6, 4.1);
+    c.bezierCurveTo(10.1, 4.9, 10.6, 9.5, 1.3, 9.6);
+    c.bezierCurveTo(-6.6, 9.6, -10.85, 6.5, -11.2, 2.35);
+    if (K.fluff) c.lineTo(-13.3, 1.35);
+    c.closePath();
+  };
+  c.fillStyle = fur;
+  head();
+  c.fill();
+  c.save();
+  c.clip();
+  B(c, 2.2, 8.9, 13.3, 4.45, shade(fur, -0.15), -0.05);
+  B(c, -4, -8.25, 5.6, 1.1, shade(fur, K.dark ? 0.26 : 0.19), -0.16);
+  if (K.patches) {
+    B(c, -7, -8.1, 6.5, 6, '#534650', -0.4);
+    B(c, 8.4, -7.8, 5.1, 5.9, '#e89a53', 0.35);
+  }
+  if (K.points) B(c, 2.3, 0.2, 9.3, 7.8, K.points, -0.13);
+  if (K.stripes) {
+    stripe(c, K.stripes, -4.4, -10.8, 1.6, 4.95, 1.4);
+    stripe(c, K.stripes, -0.4, -11, 1.1, 5.9, 1.5);
+    stripe(c, K.stripes, 3.5, -10.7, 0.85, 4.9, 1.38);
+    L(c, K.stripes, 1.45, -11.2, -1.5, -7.5, -0.2);
+    L(c, K.stripes, 1.28, -11.2, 1.7, -7.9, 2.8);
+    L(c, K.stripes, 1.28, 11.8, -0.9, 9.1, -0.05);
+  }
+  if (K.spots) {
+    for (const [x, y, r] of [[-5.7, -7.1, 1.2], [-1.6, -7.5, 1.25], [2.45, -7.75, 1.1], [6.4, -7.1, 1.2], [-8.7, -3.2, 1.28]]) {
+      B(c, x, y, r, r * 0.9, K.spots, -0.18);
+    }
+  }
+  if (K.bald) {
+    const crease = shade(fur, -0.25);
+    L(c, crease, 0.7, -3.4, -7, -0.8, -7.7, 2.7, -7.15);
+    L(c, crease, 0.7, -2.45, -5.7, 0.55, -6.25, 2.1, -5.8);
+  }
+  const muzzle = K.muzzle || shade(K.points || fur, K.dark ? 0.19 : 0.21);
+  B(c, 2.5, 5, 8.75, 3.6, muzzle, -0.05);
+  B(c, 0.1, 3.4, 4.2, 2.85, muzzle, 0.1);
+  B(c, 4.7, 3.3, 3.95, 2.85, muzzle, -0.12);
+  c.restore();
+  head();
+  ol(c, fur);
+  const detailInk = K.dark && !K.muzzle ? '#d2b9b2' : DARK;
+  const eyeInk = K.dark || K.points ? '#f1d7bb' : DARK;
+  const closed = happy || sleep || groom || hurt > 0.6 || (!attack && (t + 2.1) % 4.7 < 0.135);
+  if (closed) {
+    const lift = happy ? -3.1 : sleep ? 1.65 : 1;
+    curvedLid(c, -3.7, -2.4, eyeInk, lift);
+    curvedLid(c, 5.15, -2.6, eyeInk, lift);
+  } else {
+    const iris = K.eye || '#9ed36a';
+    eye(c, -3.6, -2.45, curious ? 2.35 : 2.05, iris);
+    eye(c, 5.35, -2.66, curious ? 2.55 : 2.23, K.eye2 || iris);
+    if (attack) {
+      L(c, eyeInk, 1.3, -6.05, -5.55, -1.55, -4.6);
+      L(c, eyeInk, 1.3, 3.15, -4.5, 7.55, -5.75);
+    }
+  }
+  B(c, -7.25, 1.7, 1.5, 1.15, 'rgba(218,107,98,.46)');
+  B(c, 9.07, 1.35, 1.47, 1.1, 'rgba(218,107,98,.46)');
+  flat(c, '#c77a73', 1.15, 0.55, 3.62, 0.55, 2.52, 2.15);
+  if (attack === 3 && effort > 0.38) {
+    E(c, 2.58, 4.4, 1.95, 1.87, DARK, -0.15, true);
+    B(c, 2.74, 5.12, 1.1, 0.64, '#e9a0a0');
+  } else {
+    c.beginPath();
+    c.moveTo(2.5, 1.9);
+    c.lineTo(2.5, 3.12);
+    c.quadraticCurveTo(0.8, 4.65, -0.55, 3.47);
+    c.moveTo(2.5, 3.12);
+    c.quadraticCurveTo(3.81, 4.53, 5.22, 3.45);
+    c.strokeStyle = detailInk;
+    c.lineWidth = 0.78;
+    c.lineCap = 'round';
+    c.stroke();
+    if (groom && carePhase > 0.05) B(c, 4.05, 4.8, 1.38, 1.15, '#e9a0a0', -0.25);
+  }
+  if (groom) catPaw(c, 7.7, 8.1 - groomLift * 3.8, legFur, K.socks, short);
+  const whiskers = K.dark || K.points ? 'rgba(254,229,207,.76)' : 'rgba(78,49,48,.59)';
+  L(c, whiskers, 0.67, -5.35, 3.24, -12.9, 1.76);
+  L(c, whiskers, 0.67, -5.65, 4.25, -12.4, 4.5);
+  L(c, whiskers, 0.67, 7.65, 3.06, 14.04, 1.55);
+  L(c, whiskers, 0.67, 7.74, 4, 14.23, 4.18);
+  c.restore();
   c.restore();
 }
 
@@ -144,41 +349,64 @@ function dleg(c, x, y, col) {
 const ART2 = {
   /* ── 골목길 ── */
   rat(c, a) {
-    const w = sin(a) * 3, fur = '#c6c6d5';
-    c.beginPath(); c.moveTo(-9, 3); c.bezierCurveTo(-15, 4.5, -20, -4 + w, -24, 2 + w); tube(c, PINK, 1.6);
-    L(c, shade(PINK, -0.3), 0.6, -12.6, 2.6, -13, 4.4); L(c, shade(PINK, -0.3), 0.6, -15.4, 2.2, -16.2, 3.8);
-    E(c, 6.6, -5.2, 3.4, 3.6, shade(fur, -0.12)); B(c, 6.6, -5.2, 2, 2.2, PINK);
-    E(c, -5, 8.8, 3.6, 1.6, PINK, 0, true);
-    E(c, -1, 2.5, 10.5, 7, fur);
-    clipE(c, -1, 2.5, 10, 6.5, 0, () => B(c, 0.5, 8.6, 8.5, 3.2, '#ebebf4'));
-    c.beginPath(); c.arc(-4.4, 4.4, 5.2, -2.4, 0.3); c.strokeStyle = shade(fur, -0.22); c.lineWidth = 0.8; c.stroke();
-    L(c, shade(fur, -0.22), 0.7, -5, -3.2, -3.8, -1.6); L(c, shade(fur, -0.22), 0.7, -1.4, -3.8, -0.4, -2.2);
-    E(c, 7.4, 1, 6.4, 4.7, fur, 0.25);
-    E(c, 2.6, -5.6, 4, 4.2, fur); B(c, 2.9, -5.3, 2.5, 2.7, PINK);
-    B(c, 13.2, 2.6, 1.4, 1.2, '#e86a7a'); eye(c, 8.2, -0.4, 1.6);
-    L(c, 'rgba(42,35,48,.5)', 0.5, 11.8, 2.8, 16.4, 0.6); L(c, 'rgba(42,35,48,.5)', 0.5, 12, 3.4, 17, 3.4); L(c, 'rgba(42,35,48,.5)', 0.5, 11.6, 4, 15.8, 5.6);
-    L(c, DARK, 0.7, 9.4, 4.4, 11.6, 4.9);
-    E(c, 5.4, 8.8, 2.5, 1.4, PINK, 0, true);
+    const step = sin(a);
+    const hop = abs(step) * 1.15;
+    const fur = '#81727c';
+    const lit = '#a19092';
+    const tail = '#b88487';
+    c.translate(0, -hop);
+    c.beginPath();
+    c.moveTo(-8.1, 3.6);
+    c.bezierCurveTo(-13.5, 5.7, -18.1, 10.2 + step * 2.1, -22.3, 6.3 + step * 2.5);
+    tube(c, tail, 1.18);
+    E(c, -4.5 - step * 2.9, 8.5, 3.55, 1.65, tail, 0.08, true);
+    E(c, 6.8 + step * 2.9, 8.1, 2.8, 1.52, tail, -0.12, true);
+    E(c, 7.25, -4.7, 3.1, 3.55, '#6e626f', 0.29);
+    B(c, 7.6, -4.8, 1.7, 1.85, '#b88487', 0.27);
+    S(c, () => {
+      c.beginPath();
+      c.moveTo(-11.1, 2.5);
+      c.bezierCurveTo(-10.4, -3.5, -4.5, -6.2, 1.8, -4.45);
+      c.bezierCurveTo(5.5, -5.9, 10.1, -4.7, 11.7, -1.1);
+      c.bezierCurveTo(12.9, 0.2, 15.3, 1.5, 15.15, 2.6);
+      c.bezierCurveTo(13.6, 4.2, 9.8, 6.2, 6.6, 6.6);
+      c.bezierCurveTo(1.5, 9.5, -4.65, 9.4, -8.62, 7.55);
+      c.quadraticCurveTo(-11.55, 6.2, -11.1, 2.5);
+      c.closePath();
+    }, fur, () => {
+      B(c, -4.6, -3.8, 5.8, 2.45, lit, -0.18);
+      B(c, 7.9, 5.74, 7.6, 2.75, '#b6a4a0', -0.28);
+      L(c, shade(fur, -0.37), 0.85, -7.2, 1.7, -6.65, 0.5);
+      L(c, shade(fur, -0.37), 0.85, -4.8, 0.2, -4.25, -0.8);
+    });
+    E(c, 1.95, -4.8, 4.3, 4.7, lit, -0.27);
+    B(c, 2.17, -4.82, 2.7, 3.04, '#c58b90', -0.27);
+    B(c, 14.5, 2.47, 1.48, 1.18, '#a06269');
+    B(c, 9.05, -0.55, 1.58, 1.72, DARK);
+    B(c, 8.65, -1.12, 0.49, 0.53, '#fff0d8');
+    L(c, DARK, 0.96, 7.2, -2.1, 10.05, -1.9);
+    L(c, '#e1c3b5', 0.62, 12.3, 2.6, 17.1, 1.53);
+    L(c, '#e1c3b5', 0.62, 12.1, 3.6, 17.05, 4.1);
   },
   pigeon(c, a) {
-    const hb = sin(a * 2) * 1.5, body = '#b9c4e2';
+    const hb = sin(a * 2) * 1.5, body = '#a3adc4';
     birdLegs(c, -3, 3, 8, sin(a * 2) * 1.4);
-    poly(c, '#7f8bb3', -8, 1, -17.5, 3.4, -16.5, 7.4, -8, 6.6); L(c, shade('#7f8bb3', -0.3), 0.7, -12, 3.6, -16.6, 5.2);
+    poly(c, '#7d879e', -8, 1, -17.5, 3.4, -16.5, 7.4, -8, 6.6); L(c, shade('#7d879e', -0.3), 0.7, -12, 3.6, -16.6, 5.2);
     E(c, -1, 2, 10.5, 8, body);
-    E(c, -3.2, 2.6, 7.2, 4.8, '#96a3ca', 0.15);
-    L(c, '#4f5878', 1.4, -6.4, -0.6, -4.8, 5.6); L(c, '#4f5878', 1.4, -2.8, -1.2, -1.4, 6.2); L(c, shade('#96a3ca', -0.3), 0.7, -10, 3, -7.4, 5.4);
-    B(c, 5.6, -2.6, 4.4, 3, '#7fd0a8', -0.5); B(c, 6.8, -1.2, 3.4, 1.7, '#b59cf0', -0.5);
-    E(c, 7 + hb, -7, 5.4, 5.2, '#aab6d8');
+    E(c, -3.2, 2.6, 7.2, 4.8, '#8895b1', 0.15);
+    L(c, '#4f5878', 1.4, -6.4, -0.6, -4.8, 5.6); L(c, '#4f5878', 1.4, -2.8, -1.2, -1.4, 6.2); L(c, shade('#8895b1', -0.3), 0.7, -10, 3, -7.4, 5.4);
+    B(c, 5.6, -2.6, 4.4, 3, '#78ad9c', -0.5); B(c, 6.8, -1.2, 3.4, 1.7, '#a290bb', -0.5);
+    E(c, 7 + hb, -7, 5.4, 5.2, '#9eabc3');
     poly(c, '#6b6f82', 11.6 + hb, -8.2, 17.2 + hb, -6.6, 11.8 + hb, -5); B(c, 12.5 + hb, -7.7, 1.4, 1, '#fff');
-    B(c, 8.4 + hb, -7.8, 2, 2, '#f2913a'); B(c, 8.4 + hb, -7.8, 1.1, 1.1, DARK); B(c, 8 + hb, -8.3, 0.45, 0.45, '#fff');
+    B(c, 8.4 + hb, -7.8, 2, 2, '#e5a85d'); B(c, 8.4 + hb, -7.8, 1.1, 1.1, DARK); B(c, 8 + hb, -8.3, 0.45, 0.45, '#fff');
   },
   bag(c, a) {
     c.rotate(sin(a) * 0.22);
     const path = () => { c.beginPath(); c.moveTo(-8, -6); c.bezierCurveTo(-13.5, 2, -10, 10, -5, 10.6); c.lineTo(5, 10.6); c.bezierCurveTo(10, 10, 13.5, 2, 8, -6); c.lineTo(5.2, -6); c.lineTo(6.6, -14); c.lineTo(2.6, -14); c.lineTo(1.6, -7.2); c.lineTo(-1.6, -7.2); c.lineTo(-2.6, -14); c.lineTo(-6.6, -14); c.lineTo(-5.2, -6); c.closePath(); };
-    c.save(); path(); c.fillStyle = 'rgba(248,250,255,.92)'; c.fill(); c.clip();
-    B(c, 6.5, 8, 9, 6.5, 'rgba(160,178,220,.55)'); B(c, -5.6, -1, 1.7, 6, 'rgba(255,255,255,.95)', 0.2); B(c, 3, -10, 3, 5, 'rgba(160,178,220,.4)'); c.restore();
-    path(); ol(c, '#f4f6fb', ST.tint ? '#8f9bb8' : ST.ink);
-    L(c, '#aab6d0', 0.7, -3, -6, -4.2, -1); L(c, '#aab6d0', 0.7, 3.2, -6, 5.2, 0); L(c, '#aab6d0', 0.7, -7, 5.6, -2.6, 8.2); L(c, '#aab6d0', 0.7, 4, 7.6, 7.6, 4);
+    c.save(); path(); c.fillStyle = 'rgba(228,220,210,.93)'; c.fill(); c.clip();
+    B(c, 6.5, 8, 9, 6.5, 'rgba(135,127,150,.55)'); B(c, -5.6, -1, 1.7, 6, 'rgba(253,237,208,.9)', 0.2); B(c, 3, -10, 3, 5, 'rgba(157,146,158,.44)'); c.restore();
+    path(); ol(c, '#f1e4d1', ST.tint ? '#8f9bb8' : ST.ink);
+    L(c, '#9e8794', 0.7, -3, -6, -4.2, -1); L(c, '#9e8794', 0.7, 3.2, -6, 5.2, 0); L(c, '#9e8794', 0.7, -7, 5.6, -2.6, 8.2); L(c, '#9e8794', 0.7, 4, 7.6, 7.6, 4);
     eye(c, -3, 2, 1.6); eye(c, 3.4, 2, 1.6); brows(c, -3, 3.4, -0.8, 0.9); L(c, DARK, 0.9, -2, 6.2, -0.6, 5.2, 0.8, 6.2, 2.2, 5.2);
   },
   cuke(c, a) {
@@ -193,29 +421,79 @@ const ART2 = {
     c.beginPath(); c.moveTo(-2.6, 4.2); c.quadraticCurveTo(0, 2.2, 2.6, 4.2); c.strokeStyle = DARK; c.lineWidth = 1; c.stroke();
   },
   crow(c, a) {
-    const f = sin(a * 2), bk = '#3d3d4c';
-    poly(c, '#32323f', -6, 1.4, -14, 3.6, -13.4, 7, -6, 6); L(c, '#5d6388', 0.7, -8.6, 3.8, -12.8, 4.8);
-    for (const x of [-1.2, 2.6]) { L(c, '#55586a', 1.2, x, 7, x + 0.4, 12); L(c, '#55586a', 0.9, x - 1.8, 12.8, x + 0.4, 12, x + 2.6, 12.8); }
-    E(c, 0, 1, 9.5, 7.2, bk);
-    c.globalAlpha = 0.7; B(c, -1.5, -2.6, 5, 1.5, '#5d6388', -0.2); c.globalAlpha = 1;
-    c.beginPath(); c.moveTo(3.4, -3); c.lineTo(-8, -6 - 9 * f); c.lineTo(-14.5, -5 - 9 * f); c.lineTo(-11, -2.4 - 7 * f); c.lineTo(-13.4, 0.2 - 6 * f); c.lineTo(-9.2, 0.6 - 4 * f); c.lineTo(-10.4, 3.2 - 2 * f); c.lineTo(-3, 2.4); c.closePath(); c.fillStyle = '#34343f'; c.fill(); ol(c, '#34343f');
-    L(c, '#5d6388', 0.7, 1, -2.4, -8, -4.6 - 8 * f); L(c, '#5d6388', 0.7, -1, -0.6, -8.6, -1 - 5 * f);
-    E(c, 6, -5, 5.2, 5, bk);
-    L(c, '#5d6388', 0.7, 3.4, -1.6, 4.4, 0.4); L(c, '#5d6388', 0.7, 5.6, -1, 6, 0.8);
-    poly(c, '#5a5d70', 9.6, -7.4, 17.8, -4.6, 10, -2.2); L(c, DARK, 0.7, 10.6, -4.8, 15.4, -4.7); B(c, 11.2, -6.2, 1.6, 0.6, '#8a8ea6', 0.3);
-    B(c, 7.2, -6, 2.1, 2.1, '#fff'); B(c, 7.7, -6, 1.15, 1.15, DARK); B(c, 7.2, -6.5, 0.4, 0.4, '#fff'); L(c, DARK, 1.1, 5, -8.6, 9, -7.4);
+    const flap = cos(a);
+    const lift = sin(a) * 1.45;
+    const feather = '#514d61';
+    const rim = '#7f7386';
+    const beak = '#a88676';
+    c.translate(0, -2 - lift);
+    poly(c, '#3e394d', -6.2, 1.1, -16.3, 3.5, -14.3, 6.8, -10.31, 6.15, -11.2, 8.2, -3.8, 5.6);
+    L(c, rim, 0.66, -13.7, 4.73, -7.5, 3.8);
+    for (const x of [-1.8, 3.5]) {
+      L(c, beak, 1.05, x, 5.9, x - 1, 9.5, x + 1.15, 11.05);
+      L(c, beak, 0.82, x - 1, 9.5, x - 0.5, 11.45);
+    }
+    c.save();
+    c.translate(1, -2.4);
+    c.rotate(-0.35 - flap * 0.34);
+    S(c, () => {
+      c.beginPath();
+      c.moveTo(2.8, 2.6);
+      c.quadraticCurveTo(4.2, -1.7, 0.3, -8);
+      c.quadraticCurveTo(-4.2, -12.4, -9.2, -12.8);
+      c.quadraticCurveTo(-10.3, -10.1, -7.15, -8.72);
+      c.quadraticCurveTo(-10.53, -9.27, -9.5, -7.1);
+      c.quadraticCurveTo(-7, -4.15, -4.1, -2.7);
+      c.closePath();
+    }, '#3e394d');
+    c.restore();
+    E(c, -0.9, 1.7, 9.8, 6.7, feather, -0.12);
+    L(c, rim, 0.7, 3.5, 4.8, 5.2, 3.6);
+    c.save();
+    c.translate(-0.9, 0.1);
+    c.rotate(0.25 + flap * 0.65);
+    S(c, () => {
+      c.beginPath();
+      c.moveTo(3.25, -2.45);
+      c.quadraticCurveTo(-0.9, -4.25, -5.1, -9.2);
+      c.quadraticCurveTo(-9.8, -14.6, -15.7, -14.25);
+      c.quadraticCurveTo(-17.4, -11.4, -11.9, -8.35);
+      c.quadraticCurveTo(-17.6, -10.25, -16.2, -6.59);
+      c.quadraticCurveTo(-14.5, -4.5, -11, -3.35);
+      c.quadraticCurveTo(-15.3, -4.45, -14, -1.2);
+      c.quadraticCurveTo(-10.5, 2.55, -5.2, 3);
+      c.quadraticCurveTo(-0.9, 4.3, 3.25, -2.45);
+      c.closePath();
+    }, '#5b5369', () => {
+      L(c, rim, 0.82, -14.6, -12.65, -10, -10.2, -5.4, -6.75);
+      L(c, '#746a7f', 0.82, -13.95, -6.5, -10.4, -4.65, -6.9, -3.95);
+    });
+    c.restore();
+    E(c, 5.9, -4.85, 6, 5.62, feather, -0.15);
+    S(c, () => {
+      c.beginPath();
+      c.moveTo(10, -7);
+      c.quadraticCurveTo(16.1, -7.45, 18.65, -3.35);
+      c.quadraticCurveTo(17.2, -3.62, 14.9, -3.05);
+      c.quadraticCurveTo(12.15, -1.58, 10.1, -2.64);
+      c.closePath();
+    }, beak);
+    L(c, DARK, 0.72, 11.2, -4.68, 15.05, -4.9, 17.12, -4.15);
+    B(c, 8.04, -6, 2.26, 1.99, '#fce6bc', -0.26);
+    B(c, 8.65, -6.04, 0.95, 1.11, DARK);
+    L(c, DARK, 1.2, 5.9, -8.4, 10.25, -7.15);
   },
   dog(c, a) {
-    const st = sin(a * 2) * 2.6, fur = '#dba561', far = shade(fur, -0.2), cream = '#f6e3c4';
+    const st = sin(a * 2) * 2.6, fur = '#b69878', far = shade(fur, -0.2), cream = '#e9d5ba';
     c.beginPath(); c.moveTo(-14, 1); c.bezierCurveTo(-23, -1, -24, -13 + st * 0.5, -16, -12.5 + st * 0.5); tube(c, fur, 4.2); B(c, -16.4, -12.4 + st * 0.5, 2.1, 2.1, cream);
     dleg(c, -10.5 - st, 10.5, far); dleg(c, 5.5 + st, 10.5, far);
     E(c, -2, 4, 15, 10.5, fur);
-    clipE(c, -2, 4, 14.4, 10, 0, () => { B(c, 0, 13.4, 12, 5, cream); B(c, -7.5, -2, 5.5, 4, '#c2843f', 0.2); });
+    clipE(c, -2, 4, 14.4, 10, 0, () => { B(c, 0, 13.4, 12, 5, cream); B(c, -7.5, -2, 5.5, 4, '#98745e', 0.2); });
     dleg(c, -7 + st, 12, fur); dleg(c, 8 - st, 12, fur);
-    c.beginPath(); c.ellipse(4.6, 1, 2.2, 6.4, 0.55, 0, TAU); c.fillStyle = '#e5484d'; c.fill(); ol(c, '#e5484d'); E(c, 6.6, 6.6, 1.9, 1.9, '#ffd84d', 0, true);
+    c.beginPath(); c.ellipse(4.6, 1, 2.2, 6.4, 0.55, 0, TAU); c.fillStyle = '#c66465'; c.fill(); ol(c, '#c66465'); E(c, 6.6, 6.6, 1.9, 1.9, '#e8ba74', 0, true);
     poly(c, shade(fur, -0.25), 12.6, -13.6, 17.4, -14, 15.6, -8);
     E(c, 9.5, -6, 10, 9, fur);
-    poly(c, '#b9763a', 0.4, -11.4, 5.6, -14, 3.6, -5, -1.8, -3.2); L(c, shade('#b9763a', -0.25), 0.7, 1.6, -10.4, 1.2, -5.2);
+    poly(c, '#977158', 0.4, -11.4, 5.6, -14, 3.6, -5, -1.8, -3.2); L(c, shade('#977158', -0.25), 0.7, 1.6, -10.4, 1.2, -5.2);
     E(c, 16.2, -2.4, 5.6, 4.5, cream);
     B(c, 20.2, -4.6, 2.2, 1.8, DARK); B(c, 19.6, -5.2, 0.6, 0.45, '#fff');
     L(c, DARK, 0.9, 20.2, -2.8, 19.8, -0.6, 16, 0.6); E(c, 16.6, 2.4, 2, 2.8, '#f58a94', 0, true); L(c, shade('#f58a94', -0.25), 0.6, 16.6, 1.2, 16.6, 3.8);
@@ -534,22 +812,22 @@ const ART2 = {
   },
   /* ── 보스 ── */
   vacuum(c, a) {
-    const red = '#f0605f', gr = '#565b70';
+    const red = '#cc6662', gr = '#625c6f';
     for (const x of [-22, 22]) { E(c, x, 38, 9, 9, '#3d3d49'); B(c, x, 38, 3.6, 3.6, '#8b8fa3'); B(c, x, 38, 1.4, 1.4, '#3d3d49'); }
     c.beginPath(); c.arc(0, -22, 18, Math.PI, 0); tube(c, gr, 5); L(c, '#8b8fa3', 1, -13, -34, -4, -39.4);
     poly(c, gr, 28, -4, 62, -15, 62, 25, 28, 14); flat(c, DARK, 57.5, -13.4, 62, -15, 62, 25, 57.5, 22.4);
     for (const x of [35, 42.5, 50]) L(c, '#3d3d49', 1, x, -6.2 - (x - 28) * 0.3 + 2, x, 14 + (x - 28) * 0.3);
     E(c, 0, 5, 40, 36, red);
-    clipE(c, 0, 5, 39.4, 35.4, 0, () => { B(c, 0, 42, 46, 14, shade(red, -0.25)); c.globalAlpha = 0.6; B(c, -17, -19, 11, 4, '#ffb0aa', -0.55); c.globalAlpha = 1; });
+    clipE(c, 0, 5, 39.4, 35.4, 0, () => { B(c, 0, 42, 46, 14, shade(red, -0.25)); c.globalAlpha = 0.6; B(c, -17, -19, 11, 4, '#f3b09b', -0.55); c.globalAlpha = 1; });
     c.beginPath(); c.arc(0, 5, 33.5, 0.3, Math.PI - 0.3); c.strokeStyle = shade(red, -0.3); c.lineWidth = 1; c.stroke();
     for (let i = 0; i < 3; i++) L(c, shade(red, -0.35), 1.5, -34 + i * 1.2, -1 + i * 4.2, -27.5 + i * 1.2, -1 + i * 4.2);
-    E(c, 27, -13, 3.2, 3.2, '#7dff9a', 0, true);
-    E(c, -2, 17, 22, 13, '#ffeab0');
+    E(c, 27, -13, 3.2, 3.2, '#a0c5a7', 0, true);
+    E(c, -2, 17, 22, 13, '#ead3a2');
     clipE(c, -2, 17, 21.4, 12.4, 0, () => {
       for (let i = 0; i < 7; i++) { const q = a + i * 0.9, x = -2 + cos(q) * (5 + i * 2.1), y = 17 + sin(q) * (3 + i * 1.1); B(c, x, y, 1.6 + (i % 3) * 0.5, 1.2, i % 2 ? '#c9a85a' : '#a9a4b5', q); }
       c.globalAlpha = 0.7; B(c, -11, 10.4, 6, 2, '#fff', -0.4); c.globalAlpha = 1;
     });
-    for (const x of [-12, 12]) { E(c, x, -12, 7.5, 7.5, '#ffffff', 0, true); B(c, x + 2, -11, 3.3, 3.8, DARK); B(c, x + 0.8, -12.6, 1.1, 1.1, '#fff'); }
+    for (const x of [-12, 12]) { E(c, x, -12, 7.5, 7.5, '#fff4de', 0, true); B(c, x + 2, -11, 3.3, 3.8, DARK); B(c, x + 0.8, -12.6, 1.1, 1.1, '#fff'); }
     L(c, DARK, 3.4, -22, -24, -5, -18); L(c, DARK, 3.4, 22, -24, 5, -18);
   },
 };

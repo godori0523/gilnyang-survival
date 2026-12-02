@@ -7,16 +7,16 @@
 <title>길냥이 서바이벌</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
 <style>
-/* Layout: one full-screen street (canvas) with sticker-style paper panels floating on top. */
+/* The street stays visible behind warm paper menus. */
 :root{
-  --ink:#2a2733;          /* outlines, text */
-  --road:#7d859c;         /* asphalt, page ground */
-  --paper:#ffffff;        /* panels */
-  --paper-2:#f1f3f9;      /* quiet panel fill */
-  --butter:#ffd84d;       /* lane paint, primary action */
-  --salmon:#ff8a7a;       /* health, danger */
-  --mint:#5fd3b3;         /* food / experience */
-  --muted:#6b6a78;
+  --ink:#382b2d;
+  --road:#4d5068;
+  --paper:#fff2db;
+  --paper-2:#f3e2c8;
+  --butter:#f5bd68;
+  --salmon:#ec8b75;
+  --mint:#84d8cb;
+  --muted:#72594f;
   --display:'Jua','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   --body:'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   color-scheme:light;
@@ -34,23 +34,24 @@ body{background:var(--road);color:var(--ink);font-family:var(--body);overflow:hi
   padding-left:max(16px, env(safe-area-inset-left, 0px));
   padding-right:max(16px, env(safe-area-inset-right, 0px));
   display:flex;flex-direction:column;gap:8px;font-family:var(--display)}
-.xpbar{position:relative;height:22px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);overflow:hidden}
-.xpbar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--mint);transition:width .15s}
+.xpbar{position:relative;height:20px;border:2px solid #382d34;border-radius:8px;background:var(--paper-2);overflow:hidden}
+.xpbar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(#9de1d0,#65bfae);transition:width .15s}
 .xpbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;line-height:1}
 .hudrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:8px}
 .slotcol{display:flex;flex-direction:column;gap:5px;min-width:0}
 .slots{display:grid;grid-template-columns:repeat(6,24px);gap:3px}
-.slot{position:relative;width:24px;height:24px;border:2px solid var(--ink);border-radius:7px;background:var(--paper)}
+.slot{position:relative;width:24px;height:24px;border:1.5px solid #392c30;border-radius:6px;background:var(--paper)}
 .slot.p{background:var(--paper-2);border-radius:50%}
 .slot canvas{width:100%;height:100%;display:block}
 .slot b{position:absolute;right:-4px;bottom:-5px;font-size:10px;line-height:1;background:var(--ink);color:var(--paper);border-radius:5px;padding:1px 3px;font-weight:400}
 .slot.evo{background:var(--butter)}
-@media (max-width:480px){.slots{grid-template-columns:repeat(6,19px);gap:2px}.slot{width:19px;height:19px;border-radius:6px}#timer{font-size:26px}}
+@media (max-width:480px){.slots{grid-template-columns:repeat(6,19px);gap:2px}.slot{width:19px;height:19px;border-radius:6px}}
 #timer{font-size:30px;line-height:1;color:var(--paper);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
 .stats{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;min-width:0}
-.pill{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:3px 8px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{background:#342d39;color:#fff1db;border:1px solid #aa826c;border-radius:7px;padding:4px 8px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
 #btnPause,#btnSpeed{pointer-events:auto}
 .hudbtns{display:flex;gap:6px}
+#btnPause,#btnSpeed{white-space:nowrap}
 #btnSpeed{font-variant-numeric:tabular-nums;min-width:58px}
 #btnSpeed.fast{background:var(--butter)}
 #banner{position:absolute;left:0;right:0;top:26%;text-align:center;font-family:var(--display);font-size:clamp(24px,6vw,44px);
@@ -63,25 +64,39 @@ body{background:var(--road);color:var(--ink);font-family:var(--body);overflow:hi
 
 /* Overlays */
 .overlay{position:absolute;inset:0;display:grid;place-items:center;overflow-y:auto;
-  background:rgba(42,39,51,.45);
+  background:rgba(29,24,37,.58);
   padding-block:20px;
   padding-left:max(16px, env(safe-area-inset-left, 0px));
   padding-right:max(16px, env(safe-area-inset-right, 0px))}
-#ovTitle{background:rgba(42,39,51,.18)}
-.panel{width:100%;max-width:540px;background:var(--paper);border:3px solid var(--ink);border-radius:24px;
-  box-shadow:0 7px 0 var(--ink);padding:20px 18px;display:flex;flex-direction:column;gap:12px}
+#ovTitle{background:linear-gradient(90deg,rgba(26,22,35,.6),rgba(26,22,35,.1) 74%)}
+.panel{width:100%;max-width:540px;background:linear-gradient(145deg,#fff4df,var(--paper) 48%,#f6e3c7);border:2px solid var(--ink);border-radius:19px;
+  box-shadow:0 6px 0 #31232a,0 16px 44px #241a2b59,inset 0 0 0 4px #fff8e765;padding:20px 18px;display:flex;flex-direction:column;gap:12px}
 .panel h1,.panel h2{font-family:var(--display);font-weight:400;margin:0;text-align:center;text-wrap:balance;line-height:1.15}
 .panel h1{font-size:clamp(34px,9vw,52px)}
 .panel h2{font-size:26px}
+.title-panel{max-width:460px;padding:26px clamp(18px,3vw,30px);gap:14px}
+.title-panel h1{font-size:clamp(38px,7vw,52px);color:#482f2c;text-shadow:0 2px #e9c898}
+.title-panel .controls{font-size:12px;color:var(--muted);line-height:1.55;border-top:1px solid #c9a987;padding-top:10px}
+.title-portrait{width:76px;height:60px;align-self:center;display:none}
+@media (max-width:879px) and (min-height:650px){.title-portrait{display:block}}
+@media (min-width:880px){
+  #ovTitle{justify-items:start;padding-inline-start:max(5vw,env(safe-area-inset-left,0px))}
+  .title-panel{width:min(41vw,460px)}
+}
 .panel h3{font-family:var(--display);font-weight:400;margin:4px 0 0;font-size:16px}
 .sub{text-align:center;color:var(--muted);margin:0;font-size:15px;line-height:1.5}
-.btn{font-family:var(--display);font-size:18px;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:14px;
-  box-shadow:0 4px 0 var(--ink);padding:10px 14px;cursor:pointer;line-height:1.2}
-.btn.primary{background:var(--butter);font-size:22px;padding:13px 18px}
+.btn{font-family:var(--display);font-size:18px;color:var(--ink);background:#fff5e4;border:2px solid var(--ink);border-radius:11px;
+  box-shadow:0 3px 0 #805c4a;padding:10px 14px;cursor:pointer;line-height:1.2}
+.btn.primary{background:linear-gradient(#ffd38c,var(--butter));font-size:22px;padding:13px 18px}
 .btn.small{font-size:14px;padding:5px 10px;border-width:2px;border-radius:10px;box-shadow:0 3px 0 var(--ink)}
 .btn.sel{background:var(--butter)}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:480px){
+  #timer{font-size:26px}
+  .hudbtns{gap:4px}
+  .hudbtns .btn.small{min-width:0;padding-inline:6px}
+}
 .btn:focus-visible,.choice:focus-visible,.catcard:focus-visible,.stagebtn:focus-visible{outline:3px solid var(--salmon);outline-offset:3px}
 /* gamepad focus: always visible, and lifts the focused card */
 body.pad .overlay button:focus{outline:3px solid var(--salmon);outline-offset:3px}
@@ -218,7 +233,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 .statgrid div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid var(--paper-2)}
 .statgrid span{color:var(--muted)}
 .statgrid b{font-family:var(--display);font-weight:400;font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion:reduce){#banner.show{animation-duration:.01s}.xpbar i{transition:none}}
+@media (prefers-reduced-motion:reduce){#banner.show,.skillbtn.nope{animation-duration:.01s}.xpbar i{transition:none}body.pad .choice:focus{transform:none}}
 </style>
 </head>
 <body>
@@ -246,7 +261,8 @@ body.pad .choice.ban:focus{background:var(--salmon)}
   <div id="toast" hidden></div>
 
   <div class="overlay" id="ovTitle">
-    <div class="panel">
+    <div class="panel title-panel">
+      <canvas class="title-portrait" id="titlePortrait" width="152" height="120" aria-hidden="true"></canvas>
       <h1>길냥이 서바이벌</h1>
       <p class="sub">길거리에서 30분을 버티고 대왕을 물리치세요.<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
       <button class="btn primary" id="btnPlay" type="button">골목으로 나가기</button>
@@ -260,7 +276,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <p class="acct" id="acctRow" hidden><span id="acctName">로그인하면 다른 기기에서도 이어서 할 수 있어요</span><button class="btn small" id="btnAcct" type="button">로그인</button></p>
       <p class="wallet">모은 동전 <b id="wallet">0</b> · <span id="best"></span></p>
       <p class="sub statnote" id="statNote" hidden><span id="statText"></span> <button class="linkbtn" id="btnStats" type="button">보내지 않기</button></p>
-      <p class="sub">키보드: WASD·방향키 이동, Space 기술, F 속도, Esc 일시정지 · 터치: 화면을 누른 채 끌기, 오른쪽 아래 버튼으로 기술<br>게임패드: 왼쪽 스틱·십자키 이동, A 기술·선택, B 뒤로, Y 속도, Start 일시정지</p>
+      <p class="sub controls">키보드: WASD·방향키 이동, Space 기술, F 속도, Esc 일시정지 · 터치: 화면을 누른 채 끌기, 오른쪽 아래 버튼으로 기술<br>게임패드: 왼쪽 스틱·십자키 이동, A 기술·선택, B 뒤로, Y 속도, Start 일시정지</p>
     </div>
   </div>
 
@@ -459,12 +475,14 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 </div>
 
 <script src="js/data.js?v=3f63b02eeb"></script>
-<script src="js/art.js?v=d77922118f"></script>
-<script src="js/art2.js?v=1510e84568"></script>
-<script src="js/room.js?v=c621424bc9"></script>
+<script src="js/art.js?v=3fc173b265"></script>
+<script src="js/art2.js?v=6505754231"></script>
+<script src="js/room.js?v=7828dbde9b"></script>
 <script src="js/content2.js?v=7f97c20e05"></script>
-<script src="js/content2-art.js?v=4adceac75c"></script>
-<script src="js/maps.js?v=bf1701617b"></script>
-<script src="js/game.js?v=1240c1115b"></script>
+<script src="js/content2-art.js?v=2b53516475"></script>
+<script src="js/storybook-world.js?v=c3aeee93f5"></script>
+<script src="js/maps.js?v=1095bd2318"></script>
+<script src="js/storybook-vfx.js?v=445e5137ca"></script>
+<script src="js/game.js?v=946eb43ce7"></script>
 </body>
 </html>
