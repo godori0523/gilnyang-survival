@@ -135,7 +135,13 @@ function curvedLid(c, x, y, col, lift) {
 }
 
 const cheeseSheet = document.getElementById('cheeseSheet');
-function cheeseFrame(t, moving, pose) {
+const catSheet = document.getElementById('catSheet');
+// Each row contains this cat's complete poses in frame order.
+const catRows = 'abyssinian bengal black bombay calico cream fatty gold kit mackerel mainecoon munchkin norwegian persian ragdoll russian scottish siam silver snow sphynx tortie tux'.split(' ');
+const spriteRows = new Map();
+const CAT_CELL = 96;
+
+function catFrame(t, moving, pose, cheese) {
   if (pose?.attack && pose.effort > 0) {
     if (pose.effort > 0.82 || pose.effort < 0.18) return 8;
     return 8 + pose.attack;
@@ -145,15 +151,30 @@ function cheeseFrame(t, moving, pose) {
     const cycle = (pose?.step ?? t * 14) / TAU;
     return 2 + Math.floor((cycle - Math.floor(cycle)) * 6);
   }
-  if (pose?.mood === 'sleep' || pose?.mood === 'happy' || t % 4.6 > 4.46) return 1;
-  return 0;
+  if (cheese && (pose?.mood === 'sleep' || pose?.mood === 'happy')) return 1;
+  if (!cheese) {
+    switch (pose?.mood) {
+      case 'sleep': return 12;
+      case 'happy': return 13;
+      case 'curious': return 14;
+      case 'groom': return 15 + Math.floor(t * 6 * 4 / TAU) % 4;
+      case 'knead': return 19 + Math.floor(t * 8 * 4 / TAU) % 4;
+    }
+  }
+  return t % 4.6 > 4.46 ? 1 : 0;
 }
 
 function drawCat(c, K, t, moving, pose) {
   if (K === LOOK2.cheese && cheeseSheet?.naturalWidth) {
-    const frame = cheeseFrame(t, moving, pose);
+    const frame = catFrame(t, moving, pose, true);
     const cell = cheeseSheet.naturalWidth / 4;
     c.drawImage(cheeseSheet, frame % 4 * cell, Math.floor(frame / 4) * cell, cell, cell, -29, -39, 60, 60);
+    return;
+  }
+  const row = spriteRows.get(K);
+  if (row !== undefined && catSheet?.naturalWidth) {
+    const frame = catFrame(t, moving, pose, false);
+    c.drawImage(catSheet, frame * CAT_CELL, row * CAT_CELL, CAT_CELL, CAT_CELL, -32, -34, 64, 64);
     return;
   }
   const size = K.small || 1;
@@ -858,6 +879,7 @@ function install() {
   const A = GN.art; if (A.setPen) A.setPen(1.3);
   A.drawCat = drawCat; Object.assign(A.ART, ART2);
   for (const id in LOOK2) if (GN.CATS[id]) GN.CATS[id].look = LOOK2[id];
+  catRows.forEach((id, row) => { if (LOOK2[id]) spriteRows.set(LOOK2[id], row); });
 }
 
 GN.art2 = { ST, shade, drawCat, LOOK2, ART: ART2, install,

@@ -1251,14 +1251,10 @@ function update(dt) {
     if (p.moving) { const d = Math.hypot(m.x, m.y); p.fx = m.x / d; p.fy = m.y / d; if (Math.abs(m.x) > 0.15) p.face = m.x > 0 ? 1 : -1; }
   }
   mapCollide(p, p.r, !p.jump);   // a jump clears obstacles, never the edge of the map
-  if (G.catId === 'cheese') {
-    const distance = grounded ? Math.hypot(p.x - x, p.y - y) : 0;
-    const target = clamp(distance / Math.max(0.01, p.spd * dt * 0.85), 0, 1);
-    p.gait += (target - p.gait) * Math.min(1, dt * 12);
-    p.step = (p.step + distance * TAU / 34) % TAU;
-  } else {
-    p.gait += ((p.moving ? 1 : 0) - p.gait) * Math.min(1, dt * 10);
-  }
+  const distance = grounded ? Math.hypot(p.x - x, p.y - y) : 0;
+  const target = clamp(distance / Math.max(0.01, p.spd * dt * 0.85), 0, 1);
+  p.gait += (target - p.gait) * Math.min(1, dt * 12);
+  p.step = (p.step + distance * TAU / 34) % TAU;
   p.inv -= dt; if (p.regen) p.hp = Math.min(p.maxHp, p.hp + p.regen * dt); if (p.stillRegen && !p.moving) p.hp = Math.min(p.maxHp, p.hp + p.stillRegen * dt);
   G.shake *= Math.exp(-6 * dt); if (G.freeze > 0) G.freeze -= dt;
   mapUpdate(dt); spawnUpdate(dt); buildGrid(); enemiesUpdate(dt); weaponsUpdate(dt); CUR.id = null; skillUpdate(dt); squadUpdate(dt); rescuesUpdate(dt); shotsUpdate(dt); zonesUpdate(dt); for (const o of G.objs) if (!o.dead) o.upd(o, dt); picksUpdate(dt); fxUpdate(dt); partsUpdate(dt);
@@ -2027,7 +2023,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 async function start() {
-  await $('#cheeseSheet').decode().catch(() => {});
+  await Promise.allSettled([$('#cheeseSheet').decode(), $('#catSheet').decode()]);
   loadSave(); resize(); toTitle(); initAcct();
   const portrait = $('#titlePortrait').getContext('2d');
   portrait.translate(76, 68); portrait.scale(2.35, 2.35);
