@@ -207,7 +207,10 @@ GN.ADOPT_REWARD = 120;
 GN.MOM_COIN = 10;
 for (const a of GN.ACHS) if (a.rw.coins) a.rw.coins = Math.max(50, Math.round(a.rw.coins * 0.35 / 10) * 10);
 
-/* later maps hit harder, so they need upgrades */
-Object.assign(GN.STAGES.alley, { hpMul: 1.15 }); Object.assign(GN.STAGES.market, { hpMul: 1.2 }); Object.assign(GN.STAGES.park, { hpMul: 1.22 }); Object.assign(GN.STAGES.roof, { hpMul: 1.25 });
-Object.assign(GN.STAGES.school, { hpMul: 1.35 }); Object.assign(GN.STAGES.beach, { hpMul: 1.5 }); Object.assign(GN.STAGES.subway, { hpMul: 1.7 }); Object.assign(GN.STAGES.snow, { hpMul: 1.9 });
+/* Unlock order sets the opening pressure. hpMul is the full map bonus at six minutes. */
+const stageCurve = [
+  ['alley', 1.15], ['market', 1.23], ['park', 1.30], ['roof', 1.38],
+  ['school', 1.49], ['beach', 1.62], ['subway', 1.78], ['snow', 1.98]
+];
+stageCurve.forEach(([id, hpMul], tier) => Object.assign(GN.STAGES[id], { hpMul, tier }));
 })();

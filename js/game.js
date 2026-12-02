@@ -118,7 +118,7 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-02', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-03', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
@@ -256,12 +256,13 @@ let G = null, state = 'title';
 const input = { keys: new Set(), joy: null, auto: null };
 
 function newRun() {
+  const tier = STAGES[save.stage].tier;
   G = { t: 0, kills: 0, coins: 0, earned: 0, boxes: 0, bossKills: 0, level: 1, xp: 0, need: xpNeed(1), pendingLv: 0, won: false, endT: -1, cleared: false, quit: false, merged: false,
     stageId: save.stage, stage: STAGES[save.stage], endless: !!(save.endless && (save.flags.endless || save.unlockAll)), catId: save.cat,
     rerolls: shopLv('reroll'), skips: shopLv('skip'), banishes: shopLv('banish'), banned: {}, revUsed: 0, revTotal: 0,
     p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [] },
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, wave: [], waveMin: -1, hi: 0,
-    nextElite: 120, nextSwarm: 60, nextDash: 150, nextProp: 6, nextBoss: 600, nextHorde: 300, hordeUntil: 0, bossN: 0, boss: null,
+    nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextProp: 6, nextBoss: 600, nextHorde: 300, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
     squad: [], rescues: [], rescued: [], trail: [], nextRescue: 25, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
     sk: { id: save.skill, cd: 0, max: 1 } };
@@ -399,10 +400,12 @@ function mapDraw(c, x0, y0, x1, y1, gt) {
 }
 
 /* ───────── spawning ───────── */
-/* later maps are tougher, but the extra enemy health ramps in over the first ten minutes, so every map opens gently */
-const stageHp = () => 1 + ((G.stage.hpMul || 1) - 1) * Math.min(1, G.t / 600);
-/* like Vampire Survivors: each minute has a minimum crowd; clear the screen and it refills at once */
-const minCrowd = m => Math.min(MAX_ENEMIES, Math.round((10 + 6 * m) * SPAWN_MUL));
+function stageHp() {
+  const opening = G.stage.tier / 14;
+  const progress = opening + (1 - opening) * Math.min(1, G.t / 360);
+  return 1 + (G.stage.hpMul - 1) * progress;
+}
+const minCrowd = m => Math.min(MAX_ENEMIES, Math.round((14 + 2 * G.stage.tier + 6 * m) * SPAWN_MUL));
 function spawn(type, o = {}) {
   const T = ENEMIES[type], p = G.p, elite = !!o.elite, m = G.t / 60;
   const fixed = !!(T.dash || T.boss || T.prop);
@@ -419,7 +422,7 @@ function banner(text) { const b = $('#banner'); b.textContent = text; b.classLis
 let toastTimer = 0;
 function toast(text) { const b = $('#toast'); b.textContent = text; b.hidden = false; b.classList.toggle('top', state !== 'play'); clearTimeout(toastTimer); toastTimer = setTimeout(() => { b.hidden = true; }, 3200); }
 function buildWave(m) {
-  const R = G.stage.roster, n = R.length, mm = Math.min(m, 29), f = mm / 30 * n, hi = Math.min(n - 1, Math.floor(f));
+  const R = G.stage.roster, n = R.length, mm = Math.min(m + G.stage.tier * 0.3, 29), f = mm / 30 * n, hi = Math.min(n - 1, Math.floor(f));
   const w = [[R[hi], 0.55]]; if (hi > 0) w.push([R[hi - 1], 0.35]); if (hi > 1) w.push([R[hi - 2], 0.15]);
   if (hi + 1 < n && f % 1 > 0.6) w.push([R[hi + 1], 0.12]);
   G.wave = w; G.hi = hi;
@@ -430,7 +433,7 @@ function spawnUpdate(dt) {
   const t = G.t, p = G.p, m = Math.floor(t / 60), R = G.stage.roster;
   if (m !== G.waveMin) { G.waveMin = m; buildWave(m); }
   const bossAlive = G.boss && !G.boss.dead;
-  const rate = (1.3 + Math.min(m, 45) * 0.5) * SPAWN_MUL * p.curse * (t < G.hordeUntil ? 2.2 : 1) * (bossAlive ? 0.55 : 1);
+  const rate = (1.6 + G.stage.tier * 0.19 + Math.min(m, 45) * 0.5) * SPAWN_MUL * p.curse * (t < G.hordeUntil ? 2.2 : 1) * (bossAlive ? 0.55 : 1);
   G.acc += rate * dt;
   while (G.acc >= 1) { G.acc--; if (G.enemies.length < MAX_ENEMIES) spawn(t < G.hordeUntil ? R[Math.max(0, G.hi - 2)] : waveType()); }
   for (let k = 0; k < 4 && G.enemies.length < minCrowd(m); k++) spawn(waveType());
