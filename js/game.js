@@ -105,7 +105,7 @@ async function initAcct() {
   readAcct();
   if (!/^https?:$/.test(location.protocol)) return;               // opened as a file: no server
   try { await api('ping', { noAuth: true }); acct.on = true; } catch (e) { acct.on = false; }
-  acctLabel(); if (!acct.on || !acct.token) return;
+  acctLabel(); recordVisit(); if (!acct.on || !acct.token) return;
   try {
     const j = await api('save');
     if (j.save && j.save.updated > acct.synced && !acct.dirty) {     // played on another device since: take that
@@ -139,9 +139,16 @@ function sendRun(end, keepalive) {
   const headers = { 'content-type': 'application/json' }; if (acct.token) headers.authorization = 'Bearer ' + acct.token;
   try { fetch('/api/run', { method: 'POST', headers, body: JSON.stringify({ device: deviceId, data: runSummary(end) }), keepalive: !!keepalive }).catch(() => { /* lost: fine */ }); } catch (e) { /* ignore */ }
 }
+let visitRecorded = false;
+function recordVisit() {
+  if (statsOff || !acct.on || visitRecorded) return;
+  visitRecorded = true;
+  fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ device: deviceId }), keepalive: true }).catch(() => {});
+}
 function statNote() {
   const n = $('#statNote'); if (!n) return; n.hidden = !acct.on; if (!acct.on) return;
-  $('#statText').textContent = statsOff ? '플레이 기록 통계를 보내지 않는 중이에요.' : '플레이 기록은 게임을 고치는 데 쓰는 통계로만 모아요. 아이디 말고 다른 개인정보는 모으지 않아요.';
+  $('#statText').textContent = statsOff ? '방문·플레이 통계를 보내지 않는 중이에요.' : '방문은 임의의 기기 번호로 집계해요. 플레이 기록은 게임 개선에 쓰며, 로그인하면 아이디와 함께 저장해요.';
   $('#btnStats').textContent = statsOff ? '다시 보내기' : '보내지 않기';
 }
 window.addEventListener('pagehide', () => { if (acct.dirty) pushSave(true); if (G && !G.dev && G.endT < 0 && ['play', 'pause', 'levelup', 'box'].includes(state)) sendRun('closed', true); });
@@ -2003,7 +2010,7 @@ on('#btnAcct', () => {
 });
 on('#btnLoginBack', toTitle);
 on('#btnSpeed', e => { e.currentTarget.blur(); cycleSpeed(); });
-on('#btnStats', () => { statsOff = !statsOff; try { localStorage.setItem(STATS_OFF_KEY, statsOff ? '1' : '0'); } catch (e) { /* this session only */ } statNote(); });
+on('#btnStats', () => { statsOff = !statsOff; try { localStorage.setItem(STATS_OFF_KEY, statsOff ? '1' : '0'); } catch (e) { /* this session only */ } statNote(); recordVisit(); });
 document.querySelector('#ovTitle h1').addEventListener('click', () => {
   const now = performance.now(); DEV.taps = DEV.taps.filter(t => now - t < 2500); DEV.taps.push(now);
   if (DEV.taps.length >= 5) { DEV.taps = []; devGate(); }

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>운영 통계 · 길냥이 서바이벌</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6efdf;color:#412e27;font:16px/1.55 system-ui,sans-serif}main{max-width:700px;margin:8vh auto;padding:0 20px}h1{font-size:2rem;margin:0}p{margin:8px 0 18px}form,section{padding:20px;margin-top:20px;background:#fffbf2;border:1px solid #cbbbab;border-radius:12px}label{display:block}input,button{padding:10px;font:inherit;border:1px solid #907769;border-radius:6px}input{max-width:100%}button{cursor:pointer;background:#ffdc96;color:inherit}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:7px 2px;border-bottom:1px solid #ded3c5}td:first-child,th:first-child{text-align:left}
+</style>
+<main><h1>길냥이 서바이벌 운영 통계</h1>
+<form id="gate" method="post"><label for="key">관리자 키</label><input id="key" type="password" autocomplete="off" required> <button>조회</button></form>
+<p id="status" role="status"></p>
+<section id="report" hidden><h2>최근 30일</h2><p id="summary"></p><p>한국 시간 기준입니다. 방문 기기는 같은 브라우저를 한 번만 세고, 접속 횟수에는 새로고침도 포함해요. 플레이 수는 서버에 도착한 판 기록 기준이에요.</p>
+<table><thead><tr><th>날짜</th><th>방문 기기</th><th>접속 횟수</th><th>플레이 수</th></tr></thead><tbody></tbody></table>
+<button type="button" id="close">통계 닫기</button></section></main>
+<script>
+const gate = document.querySelector('#gate'), key = document.querySelector('#key'), report = document.querySelector('#report');
+const message = document.querySelector('#status'), rows = document.querySelector('tbody'), summary = document.querySelector('#summary');
+function clearReport() {
+  key.value = ''; report.hidden = true; rows.replaceChildren(); summary.textContent = ''; message.textContent = '';
+}
+let generation = 0;
+function lock() { generation++; clearReport(); gate.hidden = false; gate.querySelector('button').disabled = false; }
+window.addEventListener('pagehide', lock);
+document.querySelector('#close').onclick = () => { lock(); key.focus(); };
+gate.onsubmit = async event => {
+  event.preventDefault();
+  const attempt = ++generation, secret = key.value;
+  clearReport(); gate.querySelector('button').disabled = true; message.textContent = '조회 중…';
+  try {
+    const response = await fetch('/api/admin/traffic', { headers: { 'X-Admin-Key': secret }, cache: 'no-store', redirect: 'error' });
+    if (!response.ok) throw Error(response.status === 403 ? '관리자 키를 확인해 주세요.' : '통계를 불러오지 못했어요.');
+    const data = await response.json();
+    if (attempt !== generation) return;
+    for (const day of data.days) {
+      const row = rows.insertRow();
+      for (const value of [day.day, day.devices, day.opens, day.runs]) row.insertCell().textContent = value.toLocaleString('ko-KR');
+    }
+    summary.textContent = '오늘 방문 기기 ' + data.days[0].devices + '대 · 30일간 방문 기기 ' + data.devices + '대';
+    message.textContent = ''; gate.hidden = true; report.hidden = false;
+  } catch (error) { if (attempt === generation) { clearReport(); message.textContent = error.message; } }
+  finally { if (attempt === generation) gate.querySelector('button').disabled = false; }
+};
+</script></html>

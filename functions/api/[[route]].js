@@ -26,6 +26,8 @@ function schema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, id TEXT NOT NULL, expires INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player TEXT NOT NULL, signed INTEGER NOT NULL, data TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, device TEXT NOT NULL, opens INTEGER NOT NULL, PRIMARY KEY(day, device)) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS runs_ts ON runs(ts)'),
     db.prepare('CREATE INDEX IF NOT EXISTS runs_player_ts ON runs (player, ts)'),
   ]).catch(e => { ready = null; throw e; });
   return ready;
@@ -94,9 +96,35 @@ async function postRun(req, db) {
   await db.prepare('INSERT INTO runs (ts, player, signed, data) VALUES (?, ?, ?, ?)').bind(now, player, u ? 1 : 0, JSON.stringify(b.data)).run();
   return json({ ok: true, kept: true });
 }
-async function adminRuns(req, env, db) {
-  const key = req.headers.get('x-admin-key') || '';
-  if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16 || !same(key, env.ADMIN_KEY)) return fail(403, '관리자만 볼 수 있어요.');
+async function postVisit(req, db) {
+  const body = await readJson(req);
+  if (typeof body?.device !== 'string' || !DEVICE_RE.test(body.device)) return fail(400, '기기 번호를 확인해 주세요.');
+  await db.prepare(`INSERT INTO visits (day, device, opens) VALUES (date('now', '+9 hours'), ?, 1)
+    ON CONFLICT(day, device) DO UPDATE SET opens = opens + 1`).bind(body.device).run();
+  return json({ ok: true });
+}
+
+async function traffic(db) {
+  // Both date ranges include today and use the same Korean calendar boundary.
+  const [days, totals] = await db.batch([
+    db.prepare(`WITH RECURSIVE dates(day) AS (
+        SELECT date('now','+9 hours','-29 days') UNION ALL
+        SELECT date(day,'+1 day') FROM dates WHERE day < date('now','+9 hours')
+      ), daily_visits AS (
+        SELECT day, COUNT(*) devices, SUM(opens) opens FROM visits
+        WHERE day >= (SELECT MIN(day) FROM dates) GROUP BY day
+      ), daily_runs AS (
+        SELECT date(ts/1000,'unixepoch','+9 hours') day, COUNT(*) runs FROM runs
+        WHERE ts >= unixepoch((SELECT MIN(day) FROM dates),'-9 hours')*1000 GROUP BY day
+      )
+      SELECT dates.day, COALESCE(devices,0) devices, COALESCE(opens,0) opens, COALESCE(runs,0) runs
+      FROM dates LEFT JOIN daily_visits USING(day) LEFT JOIN daily_runs USING(day) ORDER BY dates.day DESC`),
+    db.prepare("SELECT COUNT(DISTINCT device) devices FROM visits WHERE day >= date('now','+9 hours','-29 days')")
+  ]);
+  return json({ days: days.results, devices: totals.results[0].devices });
+}
+
+async function adminRuns(req, db) {
   const url = new URL(req.url), after = Math.max(0, parseInt(url.searchParams.get('after') || '0', 10) || 0), limit = clampInt(url.searchParams.get('limit'), 1, 5000, 2000);
   const rows = await db.prepare('SELECT id, ts, player, signed, data FROM runs WHERE id > ? ORDER BY id LIMIT ?').bind(after, limit).all();
   const total = await db.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT player) AS players FROM runs').first();
@@ -106,6 +134,10 @@ const clampInt = (v, lo, hi, dflt) => { const n = parseInt(v, 10); return Number
 
 export async function onRequest({ request: req, env, params }) {
   const route = (params.route || []).join('/'), method = req.method;
+  if (route.startsWith('admin/')) {
+    const key = req.headers.get('x-admin-key') || '';
+    if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16 || !same(key, env.ADMIN_KEY)) return fail(403, '관리자만 볼 수 있어요.');
+  }
   if (!env.DB) return fail(503, '서버 저장소(D1)가 아직 연결되지 않았어요.');
   const db = env.DB;
   try {
@@ -113,7 +145,9 @@ export async function onRequest({ request: req, env, params }) {
     if (route === 'ping') return json({ ok: true });
     if (route === 'login' && method === 'POST') return await login(req, db);
     if (route === 'run' && method === 'POST') return await postRun(req, db);
-    if (route === 'admin/runs' && method === 'GET') return await adminRuns(req, env, db);
+    if (route === 'admin/runs' && method === 'GET') return await adminRuns(req, db);
+    if (route === 'admin/traffic' && method === 'GET') return await traffic(db);
+    if (route === 'visit' && method === 'POST') return await postVisit(req, db);
     const u = await userOf(req, db);
     if (!u) return fail(401, '다시 로그인해 주세요.');
     if (route === 'logout' && method === 'POST') { await db.prepare('DELETE FROM tokens WHERE token = ?').bind(u.token).run(); return json({ ok: true }); }
