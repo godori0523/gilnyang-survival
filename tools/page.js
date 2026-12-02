@@ -4,7 +4,9 @@ const fs = require('fs'), os = require('os'), path = require('path'), { chromium
 const ROOT = path.join(__dirname, '..');
 
 async function loadGame(opts = {}) {
-  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<script src="js\/([\w-]+)\.js(?:\?v=\w+)?"><\/script>/g,
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+    .replace('src="assets/cheese-sprites.webp"', () => 'src="data:image/webp;base64,' + fs.readFileSync(path.join(ROOT, 'assets/cheese-sprites.webp')).toString('base64') + '"')
+    .replace(/<script src="js\/([\w-]+)\.js(?:\?v=\w+)?"><\/script>/g,
     (m, n) => '<script>' + fs.readFileSync(path.join(ROOT, 'js', n + '.js'), 'utf8').replace(/<\/script/g, '<\\/script') + '</script>');
   const file = path.join(os.tmpdir(), `gilnyang-test-${process.pid}-${Math.random().toString(36).slice(2)}.html`); fs.writeFileSync(file, html);
   const browser = await chromium.launch();

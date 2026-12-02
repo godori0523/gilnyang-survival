@@ -235,7 +235,9 @@ function mkIcon(id, css = 40) {
 }
 function mkCat(id, css = 56) {
   const el = document.createElement('canvas'); el.width = el.height = css * 2; const c = el.getContext('2d');
-  c.translate(css, css + 6); c.scale(css * 2 / 46, css * 2 / 46); drawCat(c, CATS[id].look, 0, false); return el;
+  const scale = css * 2 / (id === 'cheese' ? 50 : 46);
+  c.translate(css, css + (id === 'cheese' ? 9 : 6)); c.scale(scale, scale);
+  drawCat(c, CATS[id].look, 0, false); return el;
 }
 function mkEnemy(type, css = 40) {
   const el = document.createElement('canvas'); el.width = el.height = css * 2; const c = el.getContext('2d'), T = ENEMIES[type], k = css * 2 / (T.r * (T.big ? 2.6 : 3.6) + 10);
@@ -250,7 +252,7 @@ function newRun() {
   G = { t: 0, kills: 0, coins: 0, earned: 0, boxes: 0, bossKills: 0, level: 1, xp: 0, need: xpNeed(1), pendingLv: 0, won: false, endT: -1, cleared: false, quit: false, merged: false,
     stageId: save.stage, stage: STAGES[save.stage], endless: !!(save.endless && (save.flags.endless || save.unlockAll)), catId: save.cat,
     rerolls: shopLv('reroll'), skips: shopLv('skip'), banishes: shopLv('banish'), banned: {}, revUsed: 0, revTotal: 0,
-    p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, jump: null, hide: 0, weapons: [], passives: [] },
+    p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [] },
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, wave: [], waveMin: -1, hi: 0,
     nextElite: 120, nextSwarm: 60, nextDash: 150, nextProp: 6, nextBoss: 600, nextHorde: 300, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
@@ -535,12 +537,13 @@ const FIRE = {
     w.combo = (w.combo || 0) + 1; const punch = !full && w.combo % 3 === 0, side = w.combo % 2 ? 1 : -1;
     w.swingAt = G.t;
     w.swingPose = full ? 3 : (w.combo - 1) % 3 + 1;
+    w.bodyPaw = G.catId === 'cheese' && !p.jump && p.hide <= 0 && !full && Math.cos(face) * p.face >= 0.65;
     if (full) { slash(face, range, S.dmg, true, 'claw', 0, 150, false); G.fx.push({ type: 'paw', ang: face, r: range, side, full: true, t: 0, life: 0.3 }); return; }
     for (let i = 0; i < n; i++) {
       const a = face + i * TAU / n;
       if (punch) { slash(a, range * 1.25, S.dmg * (S.punchMul || 1.8), false, 'claw', 0.62, 320, false); sfx('hit'); }
       else slash(a, range, S.dmg, false, 'claw', 1.15, 130, false);
-      G.fx.push({ type: 'paw', ang: a, r: punch ? range * 1.25 : range, side, punch, swipe: w.swingPose, t: -i * 0.04, life: punch ? 0.28 : 0.3 });
+      G.fx.push({ type: 'paw', ang: a, r: punch ? range * 1.25 : range, side, punch, swipe: w.swingPose, bodyPaw: i === 0 && w.bodyPaw, t: -i * 0.04, life: punch ? 0.28 : 0.3 });
     }
   },
   hairball(w, S) {
@@ -1239,7 +1242,7 @@ function update(dt) {
   const p = G.p; G.t += dt; G.fxBudget = 28;
   if (G.endT >= 0) { fxUpdate(dt); partsUpdate(dt); G.shake *= Math.exp(-6 * dt); if (G.t >= G.endT) finish(); return; }
   const m = getMove(); p.moving = !!(m.x || m.y) && !p.jump && !(p.hide > 0);
-  p.gait += ((p.moving ? 1 : 0) - p.gait) * Math.min(1, dt * 10);
+  const x = p.x, y = p.y, grounded = !p.jump && p.hide <= 0;
   if (p.jump) { const J = p.jump; J.t += dt; p.x += J.vx * dt; p.y += J.vy * dt; if (J.t >= J.dur) { p.jump = null; landJump(); } }
   else {
     const Z = mapZone(p.x, p.y), tv = p.moving ? p.spd * Z.mul : 0, tx = m.x * tv, ty = m.y * tv;
@@ -1248,6 +1251,14 @@ function update(dt) {
     if (p.moving) { const d = Math.hypot(m.x, m.y); p.fx = m.x / d; p.fy = m.y / d; if (Math.abs(m.x) > 0.15) p.face = m.x > 0 ? 1 : -1; }
   }
   mapCollide(p, p.r, !p.jump);   // a jump clears obstacles, never the edge of the map
+  if (G.catId === 'cheese') {
+    const distance = grounded ? Math.hypot(p.x - x, p.y - y) : 0;
+    const target = clamp(distance / Math.max(0.01, p.spd * dt * 0.85), 0, 1);
+    p.gait += (target - p.gait) * Math.min(1, dt * 12);
+    p.step = (p.step + distance * TAU / 34) % TAU;
+  } else {
+    p.gait += ((p.moving ? 1 : 0) - p.gait) * Math.min(1, dt * 10);
+  }
   p.inv -= dt; if (p.regen) p.hp = Math.min(p.maxHp, p.hp + p.regen * dt); if (p.stillRegen && !p.moving) p.hp = Math.min(p.maxHp, p.hp + p.stillRegen * dt);
   G.shake *= Math.exp(-6 * dt); if (G.freeze > 0) G.freeze -= dt;
   mapUpdate(dt); spawnUpdate(dt); buildGrid(); enemiesUpdate(dt); weaponsUpdate(dt); CUR.id = null; skillUpdate(dt); squadUpdate(dt); rescuesUpdate(dt); shotsUpdate(dt); zonesUpdate(dt); for (const o of G.objs) if (!o.dead) o.upd(o, dt); picksUpdate(dt); fxUpdate(dt); partsUpdate(dt);
@@ -1339,10 +1350,12 @@ function render(now) {
     if (G.endT >= 0 && !G.won) c.rotate(Math.min(1, (1 - (G.endT - gt))) * 1.5);
     const claw = p.weapons.find(w => w.id === 'claw');
     const elapsed = claw?.swingAt === undefined ? Infinity : gt - claw.swingAt;
-    const effort = REDUCED ? 0 : clamp(1 - elapsed / (claw?.swingPose === 3 ? 0.28 : 0.2), 0, 1);
+    const cheese = G.catId === 'cheese';
+    const effort = REDUCED ? 0 : clamp(1 - elapsed / (claw?.swingPose === 3 ? 0.28 : cheese ? 0.3 : 0.2), 0, 1);
     const hurt = REDUCED ? 0 : clamp((p.inv - 0.34) / 0.21, 0, 1);
     drawCat(c, CATS[G.catId].look, REDUCED ? 0 : gt, p.moving && !REDUCED, {
-      attack: effort > 0 ? claw.swingPose : 0, effort, hurt, gait: REDUCED ? 0 : p.gait
+      attack: effort > 0 && (!cheese || claw.bodyPaw) ? claw.swingPose : 0, effort, hurt, gait: REDUCED ? 0 : p.gait,
+      step: REDUCED ? 0 : p.step
     });
     c.restore();
   };
@@ -1387,7 +1400,7 @@ function render(now) {
   for (const o of G.objs) if (o.layer === 'top' && inView(o.x, o.y, 200)) o.drw(c, o, gt);
   for (const b of G.ebul) if (inView(b.x, b.y, 12)) vfx.bullet(c, b);
   const coat = CATS[G.catId].look;
-  for (const f of G.fx) vfx.effect(c, f, p, coat, inView);
+  for (const f of G.fx) vfx.effect(c, f, p, coat, inView, !REDUCED);
   c.textAlign = 'center'; c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
   for (const f of G.fx) if (f.type === 'num') { const pop = 1 + 0.6 * Math.max(0, 1 - f.t / 0.1); c.save(); c.translate(f.x, f.y); c.scale(pop, pop); c.font = (f.crit ? 21 : 15) + 'px Jua, sans-serif'; c.globalAlpha = 1 - (f.t / f.life) ** 2; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(f.n, 0, 0); c.fillStyle = f.crit ? COL.butter : '#fff'; c.fillText(f.n, 0, 0); c.restore(); }
   c.globalAlpha = 1;
@@ -2013,10 +2026,11 @@ function frame(now) {
   drawHomeCanvases(now);
   requestAnimationFrame(frame);
 }
-function start() {
+async function start() {
+  await $('#cheeseSheet').decode().catch(() => {});
   loadSave(); resize(); toTitle(); initAcct();
   const portrait = $('#titlePortrait').getContext('2d');
-  portrait.translate(76, 65); portrait.scale(2.5, 2.5);
+  portrait.translate(76, 68); portrait.scale(2.35, 2.35);
   drawCat(portrait, CATS.cheese.look, 0, false, { mood: 'curious' });
   if (location.hash === '#dev') devGate();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const k in icoCache) delete icoCache[k]; }).catch(() => {});

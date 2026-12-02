@@ -54,7 +54,7 @@ function wheel(c, x, y, r, a) { E(c, x, y, r, r, '#3d3d49'); B(c, x, y, r * 0.42
 
 /* ───────── cat ───────── */
 const LOOK2 = {
-  cheese: { fur: '#f1a451', belly: '#ffecd0', muzzle: '#ffecd0', socks: '#ffecd0', ear: '#f1a451', stripes: '#b96c3b', eye: '#9cb66b', tnr: true },
+  cheese: { fur: '#ffae59', belly: '#ffe3b3', muzzle: '#ffe3b3', socks: '#ffe3b3', ear: '#ffae59', stripes: '#bd7037', tnr: true },
   tux: { fur: '#484852', belly: '#ffffff', muzzle: '#ffffff', socks: '#ffffff', ear: '#484852', eye: '#f4c542', dark: true },
   calico: { fur: '#fffaf2', ear: '#f6a94a', patches: true, eye: '#d9a13a', tip: '#484852' },
   mackerel: { fur: '#a9b0be', belly: '#f3f5fa', muzzle: '#f3f5fa', socks: '#f3f5fa', ear: '#a9b0be', stripes: '#646b7e', eye: '#9ed36a', tnr: true },
@@ -134,7 +134,28 @@ function curvedLid(c, x, y, col, lift) {
   c.stroke();
 }
 
+const cheeseSheet = document.getElementById('cheeseSheet');
+function cheeseFrame(t, moving, pose) {
+  if (pose?.attack && pose.effort > 0) {
+    if (pose.effort > 0.82 || pose.effort < 0.18) return 8;
+    return 8 + pose.attack;
+  }
+  if (pose?.hurt > 0.25) return 8;
+  if ((pose?.gait ?? Number(moving)) > 0.14) {
+    const cycle = (pose?.step ?? t * 14) / TAU;
+    return 2 + Math.floor((cycle - Math.floor(cycle)) * 6);
+  }
+  if (pose?.mood === 'sleep' || pose?.mood === 'happy' || t % 4.6 > 4.46) return 1;
+  return 0;
+}
+
 function drawCat(c, K, t, moving, pose) {
+  if (K === LOOK2.cheese && cheeseSheet?.naturalWidth) {
+    const frame = cheeseFrame(t, moving, pose);
+    const cell = cheeseSheet.naturalWidth / 4;
+    c.drawImage(cheeseSheet, frame % 4 * cell, Math.floor(frame / 4) * cell, cell, cell, -29, -39, 60, 60);
+    return;
+  }
   const size = K.small || 1;
   const fat = K.fat || 1;
   const fur = K.dark ? shade(K.fur, 0.13) : K.fur;

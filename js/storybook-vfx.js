@@ -51,9 +51,10 @@ function forepaw(c, angle, reach, size, side, look, punch) {
   c.restore();
 }
 
-function claw(c, f, q, player, look) {
+function claw(c, f, q, player, look, animateBody) {
   const ox = player.x, oy = player.y + 3, arm = Math.min(11, 7 * Math.sqrt(f.r / 80));
   const grow = easeOut(clamp((q - 0.03) / 0.35)), fade = 1 - clamp((q - 0.43) / 0.57);
+  const bodyPaw = animateBody && f.bodyPaw && !player.jump && player.hide <= 0 && Math.cos(f.ang) * player.face >= 0.65;
   c.translate(ox, oy); c.rotate(f.ang); c.lineWidth = 0.8; c.strokeStyle = '#60443e'; c.fillStyle = PAPER;
 
   if (f.full) {
@@ -70,7 +71,7 @@ function claw(c, f, q, player, look) {
   if (f.punch) {
     const reach = 15 + 18 * grow * fade;
     c.globalAlpha = fade;
-    if (q < 0.77) forepaw(c, 0, reach, arm * 1.18, f.side, look, true);
+    if (!bodyPaw && q < 0.77) forepaw(c, 0, reach, arm * 1.18, f.side, look, true);
     c.lineCap = 'round'; c.lineWidth = 1.7; c.strokeStyle = PAPER;
     for (let i = -1; i <= 1; i++) {
       c.globalAlpha = fade * (i === 0 ? 0.69 : 0.42);
@@ -92,7 +93,7 @@ function claw(c, f, q, player, look) {
     c.globalAlpha = fade * 0.82;
     taperedArc(c, f.r * 0.73, start - 0.17, angle - 0.17, 2.8);
   }
-  if (q < 0.75) forepaw(c, angle, 13 + 13 * Math.sin(grow * Math.PI * 0.75) * fade, arm, f.side, look, false);
+  if (!bodyPaw && q < 0.75) forepaw(c, angle, 13 + 13 * Math.sin(grow * Math.PI * 0.75) * fade, arm, f.side, look, false);
 }
 
 function landing(c, f) {
@@ -268,14 +269,14 @@ function bullet(c, b) {
   ellipse(c, b.x - 1, b.y - 1, b.r * 0.3, b.r * 0.3); c.fillStyle = PAPER; c.fill(); c.restore();
 }
 
-function effect(c, f, player, look, inView) {
+function effect(c, f, player, look, inView, animateBody) {
   if (f.t < 0 || f.dead || f.type === 'warn' || f.type === 'num') return;
   if (f.x !== undefined && !inView(f.x, f.y, 250)) return;
   if (f.x1 !== undefined && !inView(f.x1, f.y1, 200) && !inView(f.x2, f.y2, 200)) return;
   const q = clamp(f.t / f.life);
   c.save();
   switch (f.type) {
-    case 'paw': claw(c, f, q, player, look); break;
+    case 'paw': claw(c, f, q, player, look, animateBody); break;
     case 'can': fallingCan(c, f, q); break;
     case 'ring': burst(c, f, q); break;
     case 'bolt': bolt(c, f, q); break;
