@@ -26,6 +26,7 @@ function schema(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS saves (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, id TEXT NOT NULL, expires INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, player TEXT NOT NULL, signed INTEGER NOT NULL, data TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS admin_pin_window (id INTEGER PRIMARY KEY, started INTEGER NOT NULL, attempts INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, device TEXT NOT NULL, opens INTEGER NOT NULL, PRIMARY KEY(day, device)) WITHOUT ROWID'),
     db.prepare('CREATE INDEX IF NOT EXISTS runs_ts ON runs(ts)'),
     db.prepare('CREATE INDEX IF NOT EXISTS runs_player_ts ON runs (player, ts)'),
@@ -134,14 +135,27 @@ const clampInt = (v, lo, hi, dflt) => { const n = parseInt(v, 10); return Number
 
 export async function onRequest({ request: req, env, params }) {
   const route = (params.route || []).join('/'), method = req.method;
-  if (route.startsWith('admin/')) {
-    const key = req.headers.get('x-admin-key') || '';
-    if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16 || !same(key, env.ADMIN_KEY)) return fail(403, '관리자만 볼 수 있어요.');
-  }
+  const key = req.headers.get('x-admin-key') || '';
+  const master = env.ADMIN_KEY;
+  const hasMaster = master && master.length >= 16 && same(key, master);
+  const checkPin = route === 'admin/traffic' && method === 'GET' && /^\d{4}$/.test(key) && /^\d{4}$/.test(env.TRAFFIC_PIN || '');
+  if (route.startsWith('admin/') && !hasMaster && !checkPin) return fail(403, '관리자만 볼 수 있어요.');
   if (!env.DB) return fail(503, '서버 저장소(D1)가 아직 연결되지 않았어요.');
   const db = env.DB;
   try {
     await schema(db);
+    if (checkPin && !hasMaster) {
+      const now = Date.now();
+      // Atomically reserve one attempt before checking this short PIN, across all clients.
+      const slot = await db.prepare(`INSERT INTO admin_pin_window VALUES (1, ?, 1)
+        ON CONFLICT(id) DO UPDATE SET
+          attempts = CASE WHEN started <= ?2 THEN 1 ELSE attempts + 1 END,
+          started = CASE WHEN started <= ?2 THEN excluded.started ELSE started END
+        WHERE started <= ?2 OR attempts < 5`).bind(now, now - 15 * 60000).run();
+      if (!slot.meta.changes) return fail(429, '조회 시도가 많아요. 15분 뒤 다시 시도해 주세요.');
+      if (!same(key, env.TRAFFIC_PIN)) return fail(403, '관리자만 볼 수 있어요.');
+      await db.prepare('DELETE FROM admin_pin_window WHERE id = 1').run();
+    }
     if (route === 'ping') return json({ ok: true });
     if (route === 'login' && method === 'POST') return await login(req, db);
     if (route === 'run' && method === 'POST') return await postRun(req, db);

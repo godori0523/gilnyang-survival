@@ -26,6 +26,7 @@ gate.onsubmit = async event => {
   clearReport(); gate.querySelector('button').disabled = true; message.textContent = '조회 중…';
   try {
     const response = await fetch('/api/admin/traffic', { headers: { 'X-Admin-Key': secret }, cache: 'no-store', redirect: 'error' });
+    if (response.status === 429) throw Error('조회 시도가 많아요. 15분 뒤 다시 시도해 주세요.');
     if (!response.ok) throw Error(response.status === 403 ? '관리자 키를 확인해 주세요.' : '통계를 불러오지 못했어요.');
     const data = await response.json();
     if (attempt !== generation) return;
