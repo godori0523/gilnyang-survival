@@ -1271,15 +1271,52 @@ function drawPick(c, k, t) {
   if (k.type === 'xp') GN.art.drawXp(c, k.x, y, k.val);
   else drawIco(c, k.type, k.x, y, k.type === 'coin' ? 26 : 34);
 }
-function drawTitleCat(c, t) {
-  c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const x = W * 0.73, y = H * 0.59, r = Math.min(W * 0.2, H * 0.47);
-  const light = c.createRadialGradient(x, y - 14, 0, x, y - 14, r);
-  light.addColorStop(0, '#ffc4816b'); light.addColorStop(0.45, '#efa76c31'); light.addColorStop(1, '#ffb76a00');
-  c.fillStyle = light; c.fillRect(x - r, y - 14 - r, r * 2, r * 2);
-  c.save(); c.translate(x, y); c.scale(r / 53, r / 53);
-  c.fillStyle = '#31263670'; c.beginPath(); c.ellipse(-3, 13, 23, 5, 0, 0, TAU); c.fill();
-  drawCat(c, CATS.cheese.look, REDUCED ? 0 : t, false, { mood: 'curious' });
+const titlePortrait = $('#titlePortrait').getContext('2d');
+// Each stop gives a resting spot, a pause, and the time to reach the next spot.
+const titleStops = [
+  { x: 0, y: 0, rest: 0.8, walk: 2 },
+  { x: 1, y: -2, rest: 1.6, walk: 3.3 },
+  { x: -0.9, y: 2, rest: 1.3, walk: 1.8 }
+];
+const titleCycle = titleStops.reduce((sum, stop) => sum + stop.rest + stop.walk, 0);
+let titleStart = 0;
+function drawTitleCat(c, t, compact) {
+  const scale = compact ? 2.05 : Math.min(W * 0.2, H * 0.47) / 53;
+  const reach = compact ? 48 : W * 0.084;
+  let x = compact ? c.canvas.width / 2 : W * 0.73;
+  let y = compact ? 83 : H * 0.59;
+  let phase = t % titleCycle, face = 1, step = 0, hop = 0, tilt = 0, moving = false;
+  for (let i = 0; i < titleStops.length; i++) {
+    const stop = titleStops[i], next = titleStops[(i + 1) % titleStops.length];
+    if (phase >= stop.rest + stop.walk) { phase -= stop.rest + stop.walk; continue; }
+    const u = clamp((phase - stop.rest) / stop.walk, 0, 1);
+    const progress = u * u * (3 - 2 * u);
+    const dx = (next.x - stop.x) * reach, dy = (next.y - stop.y) * scale;
+    x += stop.x * reach + dx * progress;
+    y += stop.y * scale + dy * progress;
+    moving = u > 0;
+    face = Math.sign(dx);
+    // Keep looking along the incoming path before turning to walk back.
+    if (!moving && phase < stop.rest * 0.7 && i > 0) face = Math.sign(stop.x - titleStops[i - 1].x);
+    step = progress * Math.hypot(dx, dy) / scale * TAU / 28;
+    if (!moving && !REDUCED) tilt = 0.055 * Math.sin(Math.PI * phase / stop.rest) ** 2;
+    if (i === 2 && u > 0.25 && u < 0.8) hop = 4 * Math.sin(Math.PI * (u - 0.25) / 0.55);
+    break;
+  }
+  c.save();
+  if (compact) {
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  } else {
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const r = scale * 53, lx = W * 0.73, ly = H * 0.59 - 14;
+    const light = c.createRadialGradient(lx, ly, 0, lx, ly, r);
+    light.addColorStop(0, '#ffc4816b'); light.addColorStop(0.45, '#efa76c31'); light.addColorStop(1, '#ffb76a00');
+    c.fillStyle = light; c.fillRect(lx - r, ly - r, r * 2, r * 2);
+  }
+  c.translate(x, y); c.scale(scale * face, scale);
+  c.fillStyle = '#31263670'; c.beginPath(); c.ellipse(-3, 12, 23 - hop * 0.6, 4, 0, 0, TAU); c.fill();
+  c.translate(0, 11 - hop); c.rotate(tilt); c.translate(0, -11);
+  drawCat(c, CATS.cheese.look, t, moving, { step });
   c.restore();
 }
 function render(now) {
@@ -1291,7 +1328,10 @@ function render(now) {
   c.setTransform(DPR * ZOOM, 0, 0, DPR * ZOOM, DPR * (W / 2 - camx * ZOOM), DPR * (H / 2 - camy * ZOOM));
   GROUND[inRun ? G.stageId : save.stage](c, camx - hw - 2, camy - hh - 2, camx + hw + 2, camy + hh + 2);
   if (!inRun) {
-    if (state === 'title' && W >= 880) drawTitleCat(c, t);
+    if (state === 'title') {
+      const compact = W < 880;
+      if (!compact || H >= 650) drawTitleCat(compact ? titlePortrait : c, REDUCED ? 0 : Math.max(0, t - titleStart), compact);
+    }
     return;
   }
   mapDraw(c, camx - hw - 2, camy - hh - 2, camx + hw + 2, camy + hh + 2, G.t);
@@ -1577,7 +1617,7 @@ function refreshTitle() {
   $('#best').textContent = `최고 기록 ${fmtTime(best)} · 업적 ${done}/${ACHS.length}`;
   const ready = save.home.cats.filter(c => c.bond >= GN.BOND_MAX).length; $('#btnHideout').textContent = ready ? `아지트 · 입양 준비 ${ready}` : '아지트';
 }
-function toTitle() { state = 'title'; G = null; setHud(false); refreshTitle(); show('#ovTitle'); }
+function toTitle() { titleStart = performance.now() / 1000; state = 'title'; G = null; setHud(false); refreshTitle(); show('#ovTitle'); }
 
 function refreshPrep() {
   const box = $('#cats'); box.textContent = '';
@@ -2025,9 +2065,6 @@ function frame(now) {
 async function start() {
   await Promise.allSettled([$('#cheeseSheet').decode(), $('#catSheet').decode()]);
   loadSave(); resize(); toTitle(); initAcct();
-  const portrait = $('#titlePortrait').getContext('2d');
-  portrait.translate(76, 68); portrait.scale(2.35, 2.35);
-  drawCat(portrait, CATS.cheese.look, 0, false, { mood: 'curious' });
   if (location.hash === '#dev') devGate();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const k in icoCache) delete icoCache[k]; }).catch(() => {});
   requestAnimationFrame(frame);

@@ -77,7 +77,7 @@ body{background:var(--road);color:var(--ink);font-family:var(--body);overflow:hi
 .title-panel{max-width:460px;padding:26px clamp(18px,3vw,30px);gap:14px}
 .title-panel h1{font-size:clamp(38px,7vw,52px);color:#482f2c;text-shadow:0 2px #e9c898}
 .title-panel .controls{font-size:12px;color:var(--muted);line-height:1.55;border-top:1px solid #c9a987;padding-top:10px}
-.title-portrait{width:76px;height:60px;align-self:center;display:none}
+.title-portrait{width:172px;height:60px;align-self:center;display:none}
 @media (max-width:879px) and (min-height:650px){.title-portrait{display:block}}
 @media (min-width:880px){
   #ovTitle{justify-items:start;padding-inline-start:max(5vw,env(safe-area-inset-left,0px))}
@@ -262,7 +262,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 
   <div class="overlay" id="ovTitle">
     <div class="panel title-panel">
-      <canvas class="title-portrait" id="titlePortrait" width="152" height="120" aria-hidden="true"></canvas>
+      <canvas class="title-portrait" id="titlePortrait" width="344" height="120" aria-hidden="true"></canvas>
       <h1>길냥이 서바이벌</h1>
       <p class="sub">길거리에서 30분을 버티고 대왕을 물리치세요.<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
       <button class="btn primary" id="btnPlay" type="button">골목으로 나가기</button>
@@ -485,6 +485,6 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 <script src="js/storybook-world.js?v=c3aeee93f5"></script>
 <script src="js/maps.js?v=1095bd2318"></script>
 <script src="js/storybook-vfx.js?v=9ae4d88950"></script>
-<script src="js/game.js?v=0a32da92bd"></script>
+<script src="js/game.js?v=bdb4a46782"></script>
 </body>
 </html>
