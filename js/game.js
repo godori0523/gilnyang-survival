@@ -118,7 +118,7 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-04', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-04-pack', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
@@ -262,7 +262,7 @@ function newRun() {
     rerolls: shopLv('reroll'), skips: shopLv('skip'), banishes: shopLv('banish'), banned: {}, revUsed: 0, revTotal: 0,
     p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [] },
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, waveSpawns: 0, wave: [], waveMin: -1, hi: 0,
-    nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextProp: 6, nextBoss: 600, nextHorde: 180, hordeUntil: 0, bossN: 0, boss: null,
+    nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextPack: 82 - tier * 2, nextProp: 6, nextBoss: 600, nextHorde: 180, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
     squad: [], rescues: [], rescued: [], trail: [], nextRescue: 25, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
     sk: { id: save.skill, cd: 0, max: 1 } };
@@ -461,6 +461,21 @@ function spawnUpdate(dt) {
   if (t >= G.nextElite) {
     G.nextElite += 120; if (!bossAlive) { const type = R[G.hi]; spawn(type, { elite: true }); banner('골목대장 ' + ENEMIES[type].name + ' 등장!'); sfx('warn'); }
   }
+  if (t >= G.nextPack && !G.dev) {
+    const betweenWaves = !bossAlive && G.nextBoss - t > 12 && t >= G.hordeUntil + 5 &&
+      G.nextHorde - t > 8 && G.nextSwarm - t > 8 && G.nextSwarm - t < 85 &&
+      G.nextElite - t > 8 && G.nextElite - t < 115 && !G.fx.some(f => f.type === 'warn');
+    if (G.endT < 0 && betweenWaves && G.enemies.length <= MAX_ENEMIES - 5 && !G.enemies.some(e => e.T.dash && !e.dead)) {
+      const count = m >= 8 ? 5 : 3, ang = rand(TAU), d = viewR() + 70;
+      const spacing = ENEMIES[G.stage.dasher].r * 1.7;
+      G.fx.push({ type: 'pack', x: p.x - Math.cos(ang) * d, y: p.y - Math.sin(ang) * d,
+        ang, len: 2 * d, count, spacing, width: spacing * (count - 1) / 2 + ENEMIES[G.stage.dasher].r,
+        t: 0, life: 1.7 });
+      banner('무리 돌진! 표시된 길에서 벗어나세요'); sfx('warn');
+      G.nextDash = Math.max(G.nextDash, t + 16);
+      G.nextPack = t + 95 - G.stage.tier * 2;
+    } else G.nextPack = t + 6;
+  }
   if (t >= G.nextDash) {
     G.nextDash += 24; const n = moreEnemies(1 + Math.min(4, Math.floor(m / 7))); sfx('warn');
     for (let i = 0; i < n; i++) { const a = rand(TAU), d = viewR() + 60; G.fx.push({ type: 'warn', x: p.x - Math.cos(a) * d, y: p.y - Math.sin(a) * d, ang: a, len: d * 2, t: 0, life: 1 + i * 0.3 }); }
@@ -492,7 +507,9 @@ function boom(x, y, r, dmg, src, o = {}) {
   G.fx.push({ type: 'ring', x, y, r, t: 0, life: 0.3, col: o.col || COL.butter, src }); sfx('boom');
   glow(x, y, r * 1.1, o.col || COL.butter, 0.22, 0.55); sparks(x, y, 8, '#ffd36b', 0, Math.PI, r * 5); smoke(x, y, 3, r * 0.35);
 }
+const fieldItems = new Set(['churu', 'bell', 'hiss', 'clock', 'bag']);
 function drop(type, x, y, val = 1) {
+  if (fieldItems.has(type) && Math.random() < 0.5) return;
   if (type === 'xp' && G.picks.length > 420) { const k = G.picks.find(q => q.type === 'xp'); if (k) { k.val += val; return; } }
   G.picks.push({ type, x: x + rand(-6, 6), y: y + rand(-6, 6), val, pull: false, sp: 0, dead: false, seed: rand(TAU) });
 }
@@ -1148,6 +1165,14 @@ function fxUpdate(dt) {
       f.dead = true;
       if (f.type === 'num') G.nums--;
       else if (f.type === 'can') { boom(f.x, f.y, f.r, f.dmg, f.src || 'tuna', { coin: f.coin, col: f.col || '#4fb7c9' }); }
+      else if (f.type === 'pack') {
+        const dx = Math.cos(f.ang), dy = Math.sin(f.ang), T = ENEMIES[G.stage.dasher];
+        for (let i = 0; i < f.count && G.enemies.length < MAX_ENEMIES; i++) {
+          const wing = i - (f.count - 1) / 2, side = wing * f.spacing, back = Math.abs(wing) * 24;
+          const e = spawn(G.stage.dasher, { x: f.x - dx * back - dy * side, y: f.y - dy * back + dx * side });
+          e.vx = dx * T.spd; e.vy = dy * T.spd; e.life = (f.len + back) / T.spd + 0.3;
+        }
+      }
       else if (f.type === 'warn') { const T = ENEMIES[G.stage.dasher], e = spawn(G.stage.dasher, { x: f.x, y: f.y }); e.vx = Math.cos(f.ang) * T.spd; e.vy = Math.sin(f.ang) * T.spd; e.life = f.len / T.spd + 0.3; }
     }
   }
@@ -1380,7 +1405,7 @@ function render(now) {
   }
   for (const o of G.objs) if (o.layer === 'ground' && inView(o.x, o.y, 160)) o.drw(c, o, gt);
   for (const f of G.fx) {
-    if (f.type === 'warn') vfx.warningLane(c, f.x, f.y, f.ang, f.len, 17, f.t / f.life);
+    if (f.type === 'warn' || f.type === 'pack') vfx.warningLane(c, f.x, f.y, f.ang, f.len, f.width || 17, f.t / f.life);
     else if (f.type === 'can' && f.t >= 0 && inView(f.x, f.y, f.r + 24)) vfx.landing(c, f);
   }
   for (const k of G.picks) if (inView(k.x, k.y, 20)) drawPick(c, k, gt);
