@@ -17,7 +17,7 @@ const SPAWN_MUL = 1.2;   // overall enemy count: spawn rate, swarms, dashers, bo
 const MAX_ENEMIES = Math.round(380 * SPAWN_MUL);
 /* scale a small whole count by SPAWN_MUL, rounding up or down at random so the average comes out right */
 const moreEnemies = k => Math.floor(k * SPAWN_MUL + Math.random());
-const xpNeed = l => l < 20 ? 5 + 10 * (l - 1) : l < 40 ? 195 + 13 * (l - 20) : 455 + 16 * (l - 40);
+const xpNeed = l => l < 20 ? 5 + 10 * (l - 1) : l < 40 ? 195 + 18 * (l - 20) : 555 + 25 * (l - 40);
 
 /* ───────── save ───────── */
 const SAVE_KEY = 'gilnyang-save-v2';
@@ -118,7 +118,7 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-03', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-04', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
@@ -261,8 +261,8 @@ function newRun() {
     stageId: save.stage, stage: STAGES[save.stage], endless: !!(save.endless && (save.flags.endless || save.unlockAll)), catId: save.cat,
     rerolls: shopLv('reroll'), skips: shopLv('skip'), banishes: shopLv('banish'), banned: {}, revUsed: 0, revTotal: 0,
     p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [] },
-    enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, wave: [], waveMin: -1, hi: 0,
-    nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextProp: 6, nextBoss: 600, nextHorde: 300, hordeUntil: 0, bossN: 0, boss: null,
+    enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, waveSpawns: 0, wave: [], waveMin: -1, hi: 0,
+    nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextProp: 6, nextBoss: 600, nextHorde: 180, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
     squad: [], rescues: [], rescued: [], trail: [], nextRescue: 25, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
     sk: { id: save.skill, cd: 0, max: 1 } };
@@ -270,6 +270,7 @@ function newRun() {
   G.squadMax = GN.SQUAD_MAX + shopLv('squadMax'); G.squadBuff = 0; G.frenzy = 0; G.shieldT = 0;
   const comp = save.home.cats.find(c => c.uid === save.home.companion);
   if (comp) { const m = newMember(comp.breed, comp.name, -24, 4); m.companion = true; m.stars = bondStars(comp.bond); G.squad.push(m); }
+  G.leechWindow = -1; G.leechKills = 0;
   G.log = { picks: [], order: [], evo: [], skills: 0, hurt: 0, hits: 0, killer: null, sent: false };
   mapInit();
   addWeapon(CATS[save.cat].weapon); recalc(); G.p.hp = G.p.maxHp;
@@ -409,11 +410,12 @@ const minCrowd = m => Math.min(MAX_ENEMIES, Math.round((14 + 2 * G.stage.tier + 
 function spawn(type, o = {}) {
   const T = ENEMIES[type], p = G.p, elite = !!o.elite, m = G.t / 60;
   const fixed = !!(T.dash || T.boss || T.prop);
-  const hm = (T.prop ? 1 : T.boss ? (o.hpMul || 1) * (1 + 0.006 * G.level) : (1 + m * 0.1 + Math.max(0, m - 30) * 0.25) * p.curse) * (T.prop ? 1 : stageHp());
+  const hm = (T.prop ? 1 : T.boss ? (o.hpMul || 1) * (1 + 0.006 * G.level) : (1 + m * 0.14 + Math.max(0, m - 10) * 0.09 + Math.max(0, m - 30) * 0.25) * p.curse) * (T.prop ? 1 : stageHp());
   const a = o.ang ?? rand(TAU), dist = o.dist ?? viewR(), sc = elite ? 1.6 : 1;
   let sx = o.x, sy = o.y; if (sx === undefined) { if (T.dash) { sx = p.x + Math.cos(a) * dist; sy = p.y + Math.sin(a) * dist; } else [sx, sy] = spawnPos(a, dist); }
+  const pace = fixed ? 1 : (1.12 + 0.012 * Math.min(m, 20)) * (1 + (p.curse - 1) * 0.5);
   const e = { type, T, x: sx, y: sy,
-    hp: T.hp * hm * (elite ? 8 + m * 0.35 : 1), spd: T.spd * (elite ? 0.9 : 1) * rand(0.92, 1.08) * (fixed ? 1 : 1 + (p.curse - 1) * 0.5),
+    hp: T.hp * hm * (elite ? 8 + m * 0.35 : 1), spd: T.spd * (elite ? 0.9 : 1) * rand(0.92, 1.08) * pace,
     dmg: T.dmg * (elite ? 1.4 : 1) * (1 + Math.min(m, 40) / 30 * 0.5), r: T.r * sc, xp: T.xp * (elite ? 10 : 1), elite, sc, flash: 0, hitT: 0, kx: 0, ky: 0, slow: 0, stun: 0,
     yarnT: 0, boneT: 0, ballT: 0, petT: 0, seed: Math.random(), dead: false, face: 1, heavy: elite || fixed, fixed, vx: 0, vy: 0, life: 0, mode: 'chase', mt: 4, ms: 0, final: false };
   e.maxHp = e.hp; G.enemies.push(e); return e;
@@ -424,10 +426,23 @@ function toast(text) { const b = $('#toast'); b.textContent = text; b.hidden = f
 function buildWave(m) {
   const R = G.stage.roster, n = R.length, mm = Math.min(m + G.stage.tier * 0.3, 29), f = mm / 30 * n, hi = Math.min(n - 1, Math.floor(f));
   const w = [[R[hi], 0.55]]; if (hi > 0) w.push([R[hi - 1], 0.35]); if (hi > 1) w.push([R[hi - 2], 0.15]);
-  if (hi + 1 < n && f % 1 > 0.6) w.push([R[hi + 1], 0.12]);
+  if (hi + 1 < n && (m >= 1 || G.stage.tier >= 3)) w.push([R[hi + 1], f % 1 > 0.6 ? 0.20 : 0.09]);
   G.wave = w; G.hi = hi;
 }
 function waveType() { let r = rand(G.wave.reduce((s, x) => s + x[1], 0)); for (const x of G.wave) { r -= x[1]; if (r <= 0) return x[0]; } return G.wave[0][0]; }
+// Some reinforcements enter ahead of a moving cat. Use the map's own entrances
+// and skip a flanking position when a nearby boundary would put it underfoot.
+function spawnWaveEnemy(type) {
+  const p = G.p;
+  G.waveSpawns++;
+  if (p.moving && G.waveSpawns % 4 === 0) {
+    const side = G.waveSpawns % 8 === 0 ? 1 : -1;
+    const angle = Math.atan2(p.fy, p.fx) + side * rand(0.35, 0.95);
+    const [x, y] = spawnPos(angle, viewR());
+    if (Math.hypot(x - p.x, y - p.y) >= viewR() * 0.72) return spawn(type, { x, y });
+  }
+  return spawn(type);
+}
 function spawnUpdate(dt) {
   if (G.dev && !G.dev.mobs) return;
   const t = G.t, p = G.p, m = Math.floor(t / 60), R = G.stage.roster;
@@ -435,14 +450,14 @@ function spawnUpdate(dt) {
   const bossAlive = G.boss && !G.boss.dead;
   const rate = (1.6 + G.stage.tier * 0.19 + Math.min(m, 45) * 0.5) * SPAWN_MUL * p.curse * (t < G.hordeUntil ? 2.2 : 1) * (bossAlive ? 0.55 : 1);
   G.acc += rate * dt;
-  while (G.acc >= 1) { G.acc--; if (G.enemies.length < MAX_ENEMIES) spawn(t < G.hordeUntil ? R[Math.max(0, G.hi - 2)] : waveType()); }
-  for (let k = 0; k < 4 && G.enemies.length < minCrowd(m); k++) spawn(waveType());
+  while (G.acc >= 1) { G.acc--; if (G.enemies.length < MAX_ENEMIES) spawnWaveEnemy(t < G.hordeUntil ? R[Math.max(0, G.hi - 1)] : waveType()); }
+  for (let k = 0; k < 4 && G.enemies.length < minCrowd(m); k++) spawnWaveEnemy(waveType());
   if (t >= G.nextSwarm) {
     G.nextSwarm += 90; const type = R[Math.max(0, G.hi - 1)], n = Math.round(Math.min(40, 12 + m * 2) * SPAWN_MUL);
     for (let i = 0; i < n; i++) if (G.enemies.length < MAX_ENEMIES) spawn(type, { ang: i / n * TAU, dist: viewR() * 0.95 });
     banner(ENEMIES[type].name + ' 떼가 몰려온다!'); sfx('warn');
   }
-  if (t >= G.nextHorde) { G.nextHorde += 300; G.hordeUntil = t + 20; banner(ENEMIES[R[Math.max(0, G.hi - 2)]].name + ' 대이동!'); sfx('warn'); }
+  if (t >= G.nextHorde) { G.nextHorde += 180; G.hordeUntil = t + 22; banner(ENEMIES[R[Math.max(0, G.hi - 1)]].name + ' 대이동!'); sfx('warn'); }
   if (t >= G.nextElite) {
     G.nextElite += 120; if (!bossAlive) { const type = R[G.hi]; spawn(type, { elite: true }); banner('골목대장 ' + ENEMIES[type].name + ' 등장!'); sfx('warn'); }
   }
@@ -485,7 +500,12 @@ function kill(e) {
   e.dead = true; const T = e.T, p = G.p;
   fxKill(e);
   if (T.prop) { const r = Math.random(); drop(r < 0.4 ? 'churu' : r < 0.65 ? 'bag' : r < 0.8 ? 'bell' : r < 0.9 ? 'hiss' : 'clock', e.x, e.y, 10); return; }
-  G.kills++; if (p.leech) p.hp = Math.min(p.maxHp, p.hp + p.leech);
+  G.kills++;
+  if (p.leech) {
+    const second = Math.floor(G.t);
+    if (G.leechWindow !== second) { G.leechWindow = second; G.leechKills = 0; }
+    if (G.leechKills < 4) { G.leechKills++; p.hp = Math.min(p.maxHp, p.hp + p.leech); }
+  }
   if (T.boss && G.dev) { G.dev.killT = G.t; G.won = true; G.endT = G.t + 1.5; G.shake = 16; sfx('boom'); banner(T.name + ' 격파!'); for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; return; }
   if (T.boss) {
     G.bossKills++; G.shake = 16; sfx('boom'); drop('box', e.x, e.y); drop('bag', e.x + 20, e.y, 50); drop('churu', e.x - 20, e.y);
@@ -498,8 +518,8 @@ function kill(e) {
   if (e.elite) { drop('box', e.x, e.y); return; }
   if (p.coinDrop > 1 && Math.random() < 0.06 * (p.coinDrop - 1)) drop('coin', e.x + 6, e.y, 1);
   const r = Math.random() / p.luck;
-  if (r < 0.06) drop('coin', e.x, e.y, 1); else if (r < 0.064) drop('churu', e.x, e.y); else if (r < 0.066) drop('bag', e.x, e.y, 10);
-  else if (r < 0.0675) drop('bell', e.x, e.y); else if (r < 0.0683) drop('hiss', e.x, e.y); else if (r < 0.069) drop('clock', e.x, e.y);
+  if (r < 0.06) drop('coin', e.x, e.y, 1); else if (r < 0.062) drop('churu', e.x, e.y); else if (r < 0.064) drop('bag', e.x, e.y, 10);
+  else if (r < 0.0655) drop('bell', e.x, e.y); else if (r < 0.0663) drop('hiss', e.x, e.y); else if (r < 0.067) drop('clock', e.x, e.y);
 }
 function hurtPlayer(d, src) {
   const p = G.p; if (p.inv > 0 || G.endT >= 0 || p.jump || p.hide > 0) return;

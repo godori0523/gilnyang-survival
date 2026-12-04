@@ -110,7 +110,7 @@ Object.assign(GN.STAGES, {
 Object.assign(GN.SHOP, {
   critC: { name: '날카로운 감각', desc: '치명타 확률 +2%', max: 5, cost: 150, icon: 'fang' },
   critD: { name: '급소 노리기', desc: '치명타 피해 +10%', max: 5, cost: 150, icon: 'hunter' },
-  leech: { name: '든든한 저녁밥', desc: '적을 처치하면 체력 0.1 회복', max: 3, cost: 300, icon: 'warmFur' },
+  leech: { name: '든든한 저녁밥', desc: '적 처치 시 체력 0.1 회복 (초당 최대 4마리)', max: 3, cost: 300, icon: 'warmFur' },
   knock: { name: '묵직한 펀치', desc: '넉백 +15%', max: 2, cost: 150, icon: 'heavyPaw' },
   dodge: { name: '날쌘 몸놀림', desc: '회피 +1%', max: 5, cost: 200, icon: 'windBell' },
   thorn: { name: '가시 돋친 털', desc: '맞으면 주변 적에게 가시 피해', max: 3, cost: 250, icon: 'thornScarf' },
@@ -195,7 +195,7 @@ GN.ACHS.push(
   A('played8', '동네 한 바퀴', '여덟 스테이지 모두 가 보기', { coins: 1000 }, q => q.played >= 8),
 );
 
-/* ───────── difficulty: each map opens with slow enemies; faster ones come later, and nothing outruns the cat (150) ───────── */
+/* ───────── difficulty: cap base speeds by roster slot before the run-time pursuit and curse multipliers ───────── */
 const SPD_CAP = [70, 78, 88, 92, 100, 104, 108, 110];
 for (const s of Object.values(GN.STAGES)) s.roster.forEach((t, i) => { const T = GN.ENEMIES[t]; T.spd = Math.min(T.spd, SPD_CAP[i]); });
 
