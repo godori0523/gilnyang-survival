@@ -136,6 +136,7 @@ function curvedLid(c, x, y, col, lift) {
 
 const cheeseSheet = document.getElementById('cheeseSheet');
 const catSheet = document.getElementById('catSheet');
+const motionSheet = document.getElementById('motionSheet');
 // Each row contains this cat's complete poses in frame order.
 const catRows = 'abyssinian bengal black bombay calico cream fatty gold kit mackerel mainecoon munchkin norwegian persian ragdoll russian scottish siam silver snow sphynx tortie tux'.split(' ');
 const spriteRows = new Map();
@@ -165,13 +166,33 @@ function catFrame(t, moving, pose, cheese) {
 }
 
 function drawCat(c, K, t, moving, pose) {
+  const cheese = K === LOOK2.cheese;
+  const row = spriteRows.get(K);
+  if ((cheese || row !== undefined) && motionSheet?.complete && motionSheet.naturalWidth) {
+    let frame = -1;
+    if (pose?.attack && pose.effort > 0) {
+      // The key poses stay on the original sheet; these drawings connect coil, strike and rest.
+      if (pose.effort <= 0.88 && pose.effort > 0.66) frame = 11 + pose.attack;
+      else if (pose.effort < 0.32) frame = 14 + pose.attack;
+    } else if (!(pose?.hurt > 0.25) && (pose?.gait ?? Number(moving)) > 0.14) {
+      const cycle = (pose?.step ?? t * 14) / TAU;
+      frame = Math.floor((cycle - Math.floor(cycle)) * 12);
+    } else if (t > 0 && !(pose?.hurt > 0.25) && (!pose?.mood || (cheese && pose.mood === 'curious')) && t % 4.6 <= 4.46) {
+      frame = 18 + Math.floor(t * 2.2) % 4;
+    }
+    if (frame >= 0) {
+      const size = K.small || 1;
+      c.drawImage(motionSheet, frame * CAT_CELL, (cheese ? catRows.length : row) * CAT_CELL,
+        CAT_CELL, CAT_CELL, (cheese ? -29 : -30) * size, 11 - 50 * size, 60 * size, 60 * size);
+      return;
+    }
+  }
   if (K === LOOK2.cheese && cheeseSheet?.naturalWidth) {
     const frame = catFrame(t, moving, pose, true);
     const cell = cheeseSheet.naturalWidth / 4;
     c.drawImage(cheeseSheet, frame % 4 * cell, Math.floor(frame / 4) * cell, cell, cell, -29, -39, 60, 60);
     return;
   }
-  const row = spriteRows.get(K);
   if (row !== undefined && catSheet?.naturalWidth) {
     const frame = catFrame(t, moving, pose, false);
     const size = K.small || 1;

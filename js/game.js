@@ -508,10 +508,10 @@ function boom(x, y, r, dmg, src, o = {}) {
   glow(x, y, r * 1.1, o.col || COL.butter, 0.22, 0.55); sparks(x, y, 8, '#ffd36b', 0, Math.PI, r * 5); smoke(x, y, 3, r * 0.35);
 }
 const fieldItems = new Set(['churu', 'bell', 'hiss', 'clock', 'bag']);
-function drop(type, x, y, val = 1) {
+function drop(type, x, y, val = 1, bossChest = false) {
   if (fieldItems.has(type) && Math.random() < 0.5) return;
   if (type === 'xp' && G.picks.length > 420) { const k = G.picks.find(q => q.type === 'xp'); if (k) { k.val += val; return; } }
-  G.picks.push({ type, x: x + rand(-6, 6), y: y + rand(-6, 6), val, pull: false, sp: 0, dead: false, seed: rand(TAU) });
+  G.picks.push({ type, bossChest, x: x + rand(-6, 6), y: y + rand(-6, 6), val, pull: false, sp: 0, dead: false, seed: rand(TAU) });
 }
 function kill(e) {
   e.dead = true; const T = e.T, p = G.p;
@@ -525,7 +525,7 @@ function kill(e) {
   }
   if (T.boss && G.dev) { G.dev.killT = G.t; G.won = true; G.endT = G.t + 1.5; G.shake = 16; sfx('boom'); banner(T.name + ' 격파!'); for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; return; }
   if (T.boss) {
-    G.bossKills++; G.shake = 16; sfx('boom'); drop('box', e.x, e.y); drop('bag', e.x + 20, e.y, 50); drop('churu', e.x - 20, e.y);
+    G.bossKills++; G.shake = 16; sfx('boom'); drop('box', e.x, e.y, 1, true); drop('bag', e.x + 20, e.y, 50); drop('churu', e.x - 20, e.y);
     if (G.bossN >= 3 && !G.cleared) { G.cleared = true; save.stats.clears[G.stageId] = (save.stats.clears[G.stageId] || 0) + 1; }
     if (e.final) { G.won = true; G.endT = G.t + 1.8; for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; }
     else banner(T.name + ' 격파!');
@@ -1326,6 +1326,38 @@ function drawPick(c, k, t) {
   if (k.type === 'xp') GN.art.drawXp(c, k.x, y, k.val);
   else drawIco(c, k.type, k.x, y, k.type === 'coin' ? 26 : 34);
 }
+function drawBossChests(c, camx, camy, t) {
+  for (const k of G.picks) {
+    if (!k.bossChest || k.dead) continue;
+    const dx = (k.x - camx) * ZOOM, dy = (k.y - camy) * ZOOM;
+    const x = W / 2 + dx, y = H / 2 + dy;
+    c.save();
+    if (x >= 0 && x < W && y >= 0 && y < H) {
+      c.translate(x, y); c.scale(ZOOM, ZOOM);
+      const pulse = REDUCED ? 0 : Math.sin(t * 3 + k.seed);
+      const beam = c.createLinearGradient(0, -65, 0, 5);
+      beam.addColorStop(0, '#ffcf5100'); beam.addColorStop(1, '#ffe07aa8');
+      c.fillStyle = beam; c.beginPath(); c.moveTo(-14, 5); c.lineTo(-7, -65);
+      c.lineTo(7, -65); c.lineTo(14, 5); c.fill();
+      c.beginPath(); c.ellipse(0, 9, 21 + pulse * 2, 7, 0, 0, TAU);
+      c.strokeStyle = '#684023'; c.lineWidth = 4; c.stroke();
+      c.strokeStyle = '#ffe78b'; c.lineWidth = 2; c.stroke();
+      drawIco(c, 'box', 0, -2 + pulse, 40);
+    } else {
+      // Intersect the camera-to-chest ray with an inset rectangle clear of the HUD.
+      const vertical = dy < 0 ? Math.max(8, H / 2 - 125) : Math.max(8, H / 2 - 85);
+      const edge = Math.min((W / 2 - 29) / Math.abs(dx), vertical / Math.abs(dy));
+      c.translate(W / 2 + dx * edge, H / 2 + dy * edge);
+      c.save(); c.rotate(Math.atan2(dy, dx));
+      c.fillStyle = '#ffd66a'; c.strokeStyle = INK; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(25, 0); c.lineTo(11, -8); c.lineTo(11, 8); c.closePath(); c.fill(); c.stroke();
+      c.restore(); c.fillStyle = '#fff0b4'; c.strokeStyle = '#684023'; c.lineWidth = 2;
+      c.beginPath(); c.arc(0, 0, 15, 0, TAU); c.fill(); c.stroke();
+      drawIco(c, 'box', 0, 0, 23);
+    }
+    c.restore();
+  }
+}
 const titlePortrait = $('#titlePortrait').getContext('2d');
 // Each stop gives a resting spot, a pause, and the time to reach the next spot.
 const titleStops = [
@@ -1408,7 +1440,7 @@ function render(now) {
     if (f.type === 'warn' || f.type === 'pack') vfx.warningLane(c, f.x, f.y, f.ang, f.len, f.width || 17, f.t / f.life);
     else if (f.type === 'can' && f.t >= 0 && inView(f.x, f.y, f.r + 24)) vfx.landing(c, f);
   }
-  for (const k of G.picks) if (inView(k.x, k.y, 20)) drawPick(c, k, gt);
+  for (const k of G.picks) if (!k.bossChest && inView(k.x, k.y, 20)) drawPick(c, k, gt);
   for (const r of G.rescues) if (inView(r.x, r.y, 70)) drawRescue(c, r, gt);
 
   c.fillStyle = 'rgba(42,39,51,.2)';
@@ -1509,6 +1541,7 @@ function render(now) {
   if (G.vig > 0 && !REDUCED) { const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72); g.addColorStop(0, 'rgba(255,60,80,0)'); g.addColorStop(1, `rgba(255,60,80,${0.5 * G.vig})`); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   if (G.flashFx) { c.globalAlpha = clamp(G.flashFx.a, 0, 1); c.fillStyle = G.flashFx.col; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
   drawRescueArrows(c, camx, camy, gt);
+  drawBossChests(c, camx, camy, gt);
   if (G.boss && !G.boss.dead) {
     const bw = Math.min(420, W - 32), bx = (W - bw) / 2, by = H - 46, nm = G.boss.T.name;
     c.fillStyle = INK; c.fillRect(bx - 3, by - 3, bw + 6, 20); c.fillStyle = '#fff'; c.fillRect(bx, by, bw, 14);
