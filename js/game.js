@@ -118,7 +118,7 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-04-pack', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-06-escort', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
@@ -264,7 +264,7 @@ function newRun() {
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, waveSpawns: 0, wave: [], waveMin: -1, hi: 0,
     nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextPack: 82 - tier * 2, nextProp: 6, nextBoss: 600, nextHorde: 180, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
-    squad: [], rescues: [], rescued: [], trail: [], nextRescue: 25, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
+    squad: [], rescues: [], escortOffered: false, rescued: [], trail: [], nextRescue: 25, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
     sk: { id: save.skill, cd: 0, max: 1 } };
   G.rescueSpd = hasF('plant') ? 1.3 : 1; G.compMul = hasF('toy') ? 1.4 : 1;
   G.squadMax = GN.SQUAD_MAX + shopLv('squadMax'); G.squadBuff = 0; G.frenzy = 0; G.shieldT = 0;
@@ -894,16 +894,18 @@ function newMember(breed, name, x, y) { return { breed, name, x, y, face: 1, mov
 function spawnRescue(o = {}) {
   const p = G.p, a = o.ang ?? rand(TAU), d = o.dist ?? rand(360, 560);
   const [rx, ry] = o.x !== undefined ? [o.x, o.y] : spawnPos(a, d);
-  G.rescues.push({ x: rx, y: ry, breed: o.breed || pick(Object.keys(CATS)), name: o.name || pickName(),
+  const escortBox = G.stageId === 'alley' && !G.dev && !G.escortOffered && !o.member && !o.scared;
+  if (escortBox) G.escortOffered = true;
+  G.rescues.push({ x: rx, y: ry, escortBox, breed: o.breed || pick(Object.keys(CATS)), name: o.name || pickName(),
     prog: 0, need: o.need || 3, scared: !!o.scared, member: o.member || null, seed: Math.random(), dead: false });
-  if (!G.rescueTold) { G.rescueTold = true; banner('갇힌 길고양이 발견! 곁에 머물러 구해주세요'); }
+  if (!G.rescueTold) { G.rescueTold = true; banner(escortBox ? '아깽이 발견! 호위하려면 상자 곁에 머무세요' : '갇힌 길고양이 발견! 곁에 머물러 구해주세요'); }
 }
 function rescueDone(r) {
   const p = G.p; r.dead = true; sfx('meow'); sfx('box'); padRumble(90, 0.3);
   G.fx.push({ type: 'ring', x: r.x, y: r.y, r: RESCUE_R, t: 0, life: 0.45, col: COL.mint });
   if (r.member) { r.member.x = r.x; r.member.y = r.y; r.member.mode = 'follow'; r.member.joinedAt = G.t; G.squad.push(r.member); banner(jo(r.name, '가', '이') + ' 돌아왔다!'); return; }
   G.rescueCount++;
-  if (G.squad.length < G.squadMax) {
+  if (!r.shelter && G.squad.length < G.squadMax) {
     const m = newMember(r.breed, r.name, r.x, r.y); m.joinedAt = G.t; G.squad.push(m); G.rescued.push({ breed: r.breed, name: r.name, member: m });
     banner(jo(r.name, '를', '을') + ' 구했다! 무리에 들어왔다');
   } else {
@@ -919,13 +921,54 @@ function scareOne() {
   const a = rand(TAU); spawnRescue({ x: m.x + Math.cos(a) * 130, y: m.y + Math.sin(a) * 130, breed: m.breed, name: m.name, scared: true, need: 1.2, member: m });
   toast(jo(m.name, '가', '이') + ' 놀라서 숨었어요! 가까이 가서 다시 데려오세요');
 }
+function startEscort(r) {
+  const [x, y] = spawnPos(rand(TAU), rand(2600, 3000));
+  r.shelter = { x, y };
+  mapCollide(r.shelter, 52, true);
+  r.path = []; r.face = G.p.face; r.moving = false; r.hidden = false;
+  r.lastHits = G.log.hits; r.braveUntil = G.t + 3;
+  sfx('meow'); banner('아깽이가 따라와요! 초록 집까지 함께 가세요');
+}
+
+function updateEscort(r, dt) {
+  const p = G.p, distance = Math.hypot(p.x - r.x, p.y - r.y);
+  const startled = G.log.hits > r.lastHits && distance < 135 && G.t >= r.braveUntil;
+  r.lastHits = G.log.hits;
+  if (!r.hidden && (startled || distance > 200 || r.path.length > 28)) {
+    r.hidden = true; r.moving = false; r.path.length = 0; r.prog = 0;
+    toast('아깽이가 숨었어요. 곁에 잠시 머물러 주세요');
+  }
+  if (r.hidden) {
+    r.prog = distance < 44 ? r.prog + dt : 0;
+    if (r.prog < 0.7) return;
+    r.hidden = false; r.braveUntil = G.t + 5; sfx('meow');
+  }
+  // Record actual footsteps so a turn around a dumpster is followed in order.
+  const last = r.path[r.path.length - 1] || r;
+  if (Math.hypot(p.x - last.x, p.y - last.y) >= 9) r.path.push({ x: p.x, y: p.y });
+  let budget = Math.max(165, p.spd * 1.15) * dt;
+  const atShelter = Math.hypot(p.x - r.shelter.x, p.y - r.shelter.y) <= 60;
+  const lag = atShelter ? 0 : 2;
+  r.moving = r.path.length > lag;
+  while (budget > 0 && r.path.length > lag) {
+    const next = r.path[0], dx = next.x - r.x, dy = next.y - r.y;
+    const d = Math.hypot(dx, dy), step = Math.min(budget, d);
+    if (Math.abs(dx) > 0.5) r.face = Math.sign(dx);
+    if (d > 0) { r.x += dx / d * step; r.y += dy / d * step; }
+    budget -= step;
+    if (step === d) r.path.shift();
+  }
+  if (Math.hypot(r.x - r.shelter.x, r.y - r.shelter.y) <= 50 && atShelter) rescueDone(r);
+}
+
 function rescuesUpdate(dt) {
   const p = G.p;
   if (G.t >= G.nextRescue) { G.nextRescue = G.t + GN.RESCUE_EVERY; if (G.rescues.filter(r => !r.scared).length < 2) spawnRescue(); }
   for (const r of G.rescues) {
+    if (r.shelter) { if (G.endT < 0) updateEscort(r, dt); continue; }
     const d = Math.hypot(r.x - p.x, r.y - p.y);
     if (d > 1700) { const a = rand(TAU), k = rand(360, 560); r.x = p.x + Math.cos(a) * k; r.y = p.y + Math.sin(a) * k; r.prog = 0; }
-    if (d < RESCUE_R) { r.prog += dt * G.rescueSpd * G.p.rescueMul; if (r.prog >= r.need) rescueDone(r); }
+    if (d < RESCUE_R) { r.prog += dt * G.rescueSpd * G.p.rescueMul; if (r.prog >= r.need) { if (r.escortBox) startEscort(r); else rescueDone(r); } }
     else r.prog = Math.max(0, r.prog - dt * 0.7);
   }
   G.rescues = G.rescues.filter(r => !r.dead);
@@ -1005,12 +1048,26 @@ function drawRescueBox(c, r, gt) {
   c.fillStyle = '#f2d0a2'; c.fillRect(10, 8, 5, 10);
   c.restore();
 }
+function drawShelterIcon(c, x, y) {
+  c.save(); c.translate(x, y); c.fillStyle = '#c5efdc'; c.strokeStyle = INK; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(-16, -1); c.lineTo(0, -14); c.lineTo(16, -1);
+  c.lineTo(13, -1); c.lineTo(13, 12); c.lineTo(-13, 12); c.lineTo(-13, -1); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#386456'; c.fillRect(-4, 2, 8, 10); c.restore();
+}
 function drawRescue(c, r, gt) {
+  if (r.shelter) {
+    if (r.hidden) drawRescueBox(c, r, gt);
+    else drawSquadCat(c, r, gt, 0.58);
+    c.save(); c.fillStyle = r.hidden ? '#f8d3ad' : '#d9f5dd'; c.strokeStyle = INK;
+    c.font = '13px Jua,sans-serif'; c.textAlign = 'center'; c.lineWidth = 3;
+    const label = r.hidden ? '무서워! 곁에 있어줘' : r.name;
+    c.strokeText(label, r.x, r.y - 24); c.fillText(label, r.x, r.y - 24); c.restore(); return;
+  }
   c.save(); c.setLineDash([3, 7]); c.lineDashOffset = REDUCED ? 0 : -gt * 8;
   c.strokeStyle = r.scared ? '#f3b49bc9' : '#dcf2daba'; c.lineWidth = 1.5; c.beginPath(); c.arc(r.x, r.y, RESCUE_R, 0, TAU); c.stroke(); c.restore();
   if (r.scared) { drawSquadCat(c, { x: r.x + (REDUCED ? 0 : Math.sin(gt * 40) * 1.2), y: r.y, face: Math.sin(r.seed * 9) > 0 ? 1 : -1, breed: r.breed, moving: false, seed: r.seed }, gt, 0.72); }
   else drawRescueBox(c, r, gt);
-  const by = r.y - 38 + (REDUCED ? 0 : Math.sin(gt * 5 + r.seed * 6) * 2), txt = r.scared ? '무서워!' : '도와줘!';
+  const by = r.y - 38 + (REDUCED ? 0 : Math.sin(gt * 5 + r.seed * 6) * 2), txt = r.scared ? '무서워!' : r.escortBox ? '같이 가줘!' : '도와줘!';
   c.font = '12px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 14;
   c.fillStyle = '#fff0d8'; c.strokeStyle = '#533a36'; c.lineWidth = 1.3; c.beginPath(); c.roundRect ? c.roundRect(r.x - w / 2, by - 10, w, 20, 8) : c.rect(r.x - w / 2, by - 10, w, 20); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(r.x - 4, by + 9.5); c.lineTo(r.x, by + 15); c.lineTo(r.x + 4, by + 9.5); c.fill(); c.stroke();
@@ -1020,14 +1077,18 @@ function drawRescue(c, r, gt) {
 /* bubbles at the screen edge point toward cats waiting off screen */
 function drawRescueArrows(c, camx, camy, gt) {
   for (const r of G.rescues) {
-    const sx = (r.x - camx) * ZOOM + W / 2, sy = (r.y - camy) * ZOOM + H / 2;
+    const goal = r.shelter && !r.hidden;
+    const target = goal ? r.shelter : r;
+    const sx = (target.x - camx) * ZOOM + W / 2, sy = (target.y - camy) * ZOOM + H / 2;
     if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
     const x = clamp(sx, 34, W - 34), y = clamp(sy, 130, H - 70), a = Math.atan2(sy - y, sx - x), pulse = 1 + Math.sin(gt * 6) * 0.06;
     c.save(); c.translate(x, y); c.scale(pulse, pulse);
-    c.fillStyle = r.scared ? COL.salmon : COL.butter; c.strokeStyle = INK; c.lineWidth = 2;
+    c.fillStyle = goal ? COL.mint : r.scared || r.hidden ? COL.salmon : COL.butter; c.strokeStyle = INK; c.lineWidth = 2;
     c.beginPath(); c.moveTo(Math.cos(a) * 31, Math.sin(a) * 31); c.lineTo(Math.cos(a + 0.45) * 20, Math.sin(a + 0.45) * 20); c.lineTo(Math.cos(a - 0.45) * 20, Math.sin(a - 0.45) * 20); c.closePath(); c.fill(); c.stroke();
     c.beginPath(); c.arc(0, 0, 21, 0, TAU); c.fillStyle = '#fff'; c.fill(); c.stroke();
-    c.beginPath(); c.arc(0, 0, 19.5, 0, TAU); c.clip(); c.translate(-2, 6); c.scale(0.68, 0.68); drawCat(c, CATS[r.breed].look, gt, false);
+    c.beginPath(); c.arc(0, 0, 19.5, 0, TAU); c.clip();
+    if (goal) drawShelterIcon(c, 0, 0);
+    else { c.translate(-2, 6); c.scale(0.68, 0.68); drawCat(c, CATS[r.breed].look, gt, false); }
     c.restore();
   }
 }
@@ -1437,7 +1498,15 @@ function render(now) {
     else if (f.type === 'can' && f.t >= 0 && inView(f.x, f.y, f.r + 24)) vfx.landing(c, f);
   }
   for (const k of G.picks) if (k.type !== 'box' && inView(k.x, k.y, 20)) drawPick(c, k, gt);
-  for (const r of G.rescues) if (inView(r.x, r.y, 70)) drawRescue(c, r, gt);
+  for (const r of G.rescues) {
+    if (r.shelter && inView(r.shelter.x, r.shelter.y, 65)) {
+      const { x, y } = r.shelter;
+      c.save(); c.strokeStyle = '#b9edcb'; c.fillStyle = '#79c69c44'; c.lineWidth = 2;
+      c.beginPath(); c.arc(x, y, 50, 0, TAU); c.fill(); c.stroke();
+      drawShelterIcon(c, x, y); c.restore();
+    }
+    if (inView(r.x, r.y, 70)) drawRescue(c, r, gt);
+  }
 
   c.fillStyle = 'rgba(42,39,51,.2)';
   for (const e of G.enemies) if (inView(e.x, e.y, 80)) { c.beginPath(); c.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.9, e.r * 0.35, 0, 0, TAU); c.fill(); }
