@@ -3,7 +3,7 @@ window.GN = window.GN || {};
 (() => {
 'use strict';
 const GN = window.GN;
-GN.RUN_LEN = 1800;   // 30 minutes
+GN.RUN_LEN = 1200;   // 20 minutes
 GN.MAXW = 6; GN.MAXP = 6; GN.WMAX = 8;
 
 /* ───────── cats ───────── */
@@ -58,7 +58,7 @@ GN.ALLY = {
   gold: { kind: 'magnet', dmg: 0, cd: 3, desc: '사료를 끌어오고 동전을 줍는다' },
 };
 GN.SQUAD_MAX = 6;
-GN.RESCUE_EVERY = 40;   // seconds between trapped cats
+GN.RESCUE_EVERY = 32;   // seconds between trapped cats
 GN.NAMES = ['나비', '보리', '콩이', '두부', '호떡', '감자', '모찌', '까미', '루루', '별이', '구름', '율무', '단추', '쿠키', '망고', '토리', '초코', '밤이', '꼬미', '레오',
   '양말', '호두', '자두', '마루', '치치', '깨비', '봉구', '순이', '달이', '몽실', '솜이', '후추', '라떼', '사월', '삼순', '도토리', '짱아', '미미', '방울', '누룽지'];
 
@@ -258,7 +258,7 @@ GN.ACHS = [
   A('lv20', '골목대장', '한 판에서 레벨 20 달성', { p: 'crown' }, q => q.level >= 20),
   A('coins2000', '저축왕', '누적 동전 2,000개 모으기', { p: 'piggy' }, q => q.coins >= 2000),
   A('deaths3', '칠전팔기', '3번 쓰러지기', { p: 'ninelives' }, q => q.deaths >= 3),
-  A('min20', '눈빛만 봐도', '20분 버티기', { p: 'glare' }, q => q.t >= 1200),
+  A('min20', '눈빛만 봐도', '15분 버티기', { p: 'glare' }, q => q.t >= 900),
   A('toMarket', '시장 구경', '골목길에서 레벨 20 달성', { stage: 'market' }, q => q.stage === 'alley' && q.level >= 20),
   A('toPark', '산책 나가기', '재래시장에서 레벨 30 달성', { stage: 'park' }, q => q.stage === 'market' && q.level >= 30),
   A('toRoof', '높은 곳이 좋아', '공원에서 레벨 40 달성', { stage: 'roof' }, q => q.stage === 'park' && q.level >= 40),
@@ -267,7 +267,7 @@ GN.ACHS = [
   A('evo5', '진화 수집가', '서로 다른 무기 5종 진화시키기', { coins: 500 }, q => q.nEvo >= 5),
   A('evo16', '진화 박사', '무기 16종을 모두 진화시키기', { coins: 3000 }, q => q.nEvo >= 16),
   A('boss1', '대왕 사냥', '보스 처음 물리치기', { coins: 300 }, q => q.bossKills >= 1),
-  A('clearAlley', '골목의 왕', '골목길에서 30분 버티고 보스 물리치기', { coins: 500, flag: 'endless' }, q => q.clears.alley > 0),
+  A('clearAlley', '골목의 왕', '골목길에서 20분 버티고 보스 물리치기', { coins: 500, flag: 'endless' }, q => q.clears.alley > 0),
   A('clearMarket', '시장의 왕', '재래시장 클리어', { coins: 500, flag: 'endless' }, q => q.clears.market > 0),
   A('clearPark', '공원의 왕', '공원 클리어', { coins: 500, flag: 'endless' }, q => q.clears.park > 0),
   A('clearRoof', '달빛의 왕', '달빛 옥상 클리어', { coins: 1000, flag: 'endless' }, q => q.clears.roof > 0),

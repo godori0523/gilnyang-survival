@@ -17,7 +17,7 @@ const SPAWN_MUL = 1.2;   // overall enemy count: spawn rate, swarms, dashers, bo
 const MAX_ENEMIES = Math.round(380 * SPAWN_MUL);
 /* scale a small whole count by SPAWN_MUL, rounding up or down at random so the average comes out right */
 const moreEnemies = k => Math.floor(k * SPAWN_MUL + Math.random());
-const xpNeed = l => l < 20 ? 5 + 10 * (l - 1) : l < 40 ? 195 + 18 * (l - 20) : 555 + 25 * (l - 40);
+const xpNeed = l => l < 20 ? 5 + 10 * (l - 1) : l < 45 ? 195 + 18 * (l - 20) : l < 65 ? 645 + 32 * (l - 45) : 1285 + 75 * (l - 65) + 4 * (l - 65) * (l - 65);
 
 /* ───────── save ───────── */
 const SAVE_KEY = 'gilnyang-save-v2';
@@ -118,12 +118,12 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-06-escort', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-06-20m', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
 catch (e) { if (!deviceId) deviceId = hex(12); }
-const choiceKey = ch => ch.kind === 'w' || ch.kind === 'p' ? ch.id : ch.kind;
+const choiceKey = ch => ch.kind === 'w' || ch.kind === 'p' ? ch.id : ch.kind === 'limit' ? 'lb:' + ch.id : ch.kind === 'stat' ? 'st:' + ch.id : ch.kind;
 function logPick(what) { if (G && G.log && G.log.picks.length < 200) G.log.picks.push([Math.round(G.t), curChoices.map(choiceKey).join(','), what]); }
 function runSummary(end) {
   const p = G.p, r = Math.round, dmg = {}; for (const k in G.dmgBy) dmg[k] = r(G.dmgBy[k]);
@@ -260,11 +260,11 @@ function newRun() {
   G = { t: 0, kills: 0, coins: 0, earned: 0, boxes: 0, bossKills: 0, level: 1, xp: 0, need: xpNeed(1), pendingLv: 0, won: false, endT: -1, cleared: false, quit: false, merged: false,
     stageId: save.stage, stage: STAGES[save.stage], endless: !!(save.endless && (save.flags.endless || save.unlockAll)), catId: save.cat,
     rerolls: shopLv('reroll'), skips: shopLv('skip'), banishes: shopLv('banish'), banned: {}, revUsed: 0, revTotal: 0,
-    p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [] },
+    p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [], bonusMight: 0, bonusHp: 0, bonusSpd: 0, bonusCrit: 0 },
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, waveSpawns: 0, wave: [], waveMin: -1, hi: 0,
-    nextElite: 115 - tier * 5, nextSwarm: 52 - tier * 3, nextDash: 140 - tier * 6, nextPack: 82 - tier * 2, nextProp: 6, nextBoss: 600, nextHorde: 180, hordeUntil: 0, bossN: 0, boss: null,
+    nextElite: 95 - tier * 4, nextSwarm: 55 - tier * 2, nextDash: 115 - tier * 5, nextPack: 75 - tier * 2, nextProp: 6, nextBoss: 420, nextHorde: 150, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
-    squad: [], rescues: [], escortOffered: false, rescued: [], trail: [], nextRescue: 25, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
+    squad: [], rescues: [], escortOffered: false, rescued: [], trail: [], nextRescue: 20, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
     sk: { id: save.skill, cd: 0, max: 1 } };
   G.rescueSpd = hasF('plant') ? 1.3 : 1; G.compMul = hasF('toy') ? 1.4 : 1;
   G.squadMax = GN.SQUAD_MAX + shopLv('squadMax'); G.squadBuff = 0; G.frenzy = 0; G.shieldT = 0;
@@ -277,23 +277,23 @@ function newRun() {
   if (shopLv('startWeapon')) { const pool = Object.keys(WEAPONS).filter(id => id !== CATS[save.cat].weapon && unlocked('w', id)); if (pool.length) { addWeapon(pick(pool)); recalc(); } }
   const sl = shopLv('startLv'); if (sl) { G.level += sl; G.need = xpNeed(G.level); G.pendingLv += sl; }
 }
-function addWeapon(id) { G.p.weapons.push({ id, lv: 1, evo: false, t: 0.4, ang: 0, burst: 0, bt: 0, tt: 0, pets: [], S: null }); }
+function addWeapon(id) { G.p.weapons.push({ id, lv: 1, evo: false, lb: 0, lbDmg: 0, lbArea: 0, lbCd: 0, t: 0.4, ang: 0, burst: 0, bt: 0, tt: 0, pets: [], S: null }); }
 const plv = id => { const s = G.p.passives.find(x => x.id === id); return s ? s.lv : 0; };
 function computeW(w) {
   const D = WEAPONS[w.id], p = G.p, s = Object.assign({ dmg: 0, cd: 0, amount: 0, area: 1, speed: 1, dur: 1, pierce: 0 }, D.base);
   let cdm = 1;
   for (let i = 0; i < w.lv - 1; i++) { const u = D.ups[i]; for (const k in u) { if (k === 'cd') cdm += u[k]; else s[k] = (s[k] || 0) + u[k]; } }
   s.cd *= cdm; if (w.evo) Object.assign(s, D.evo.set);
-  s.dmg *= (w.evo ? GN.BALE : GN.BAL)[w.id] || 1;
-  s.area *= p.area; s.speed *= p.pspeed; s.dur *= p.dur; s.cd *= p.cdMul; if (!D.noAmount) s.amount += p.amount;
+  s.dmg *= ((w.evo ? GN.BALE : GN.BAL)[w.id] || 1) * (1 + (w.lbDmg || 0));
+  s.area *= p.area * (1 + (w.lbArea || 0)); s.speed *= p.pspeed; s.dur *= p.dur; s.cd *= p.cdMul * Math.max(0.55, 1 - (w.lbCd || 0)); if (!D.noAmount) s.amount += p.amount;
   w.S = s;
 }
 function recalc() {
   const p = G.p, C = CATS[G.catId], m = C.mod, s = shopLv;
-  p.might = 1 + (hasF('scratcher') ? 0.05 : 0) + 0.1 * plv('catnip') + 0.05 * s('might') + (m.might || 0) + (C.trait === 'grow' ? Math.min(0.5, Math.floor(G.level / 10) * 0.1) : 0);
+  p.might = 1 + (hasF('scratcher') ? 0.05 : 0) + 0.1 * plv('catnip') + 0.05 * s('might') + (m.might || 0) + (p.bonusMight || 0) + (C.trait === 'grow' ? Math.min(0.5, Math.floor(G.level / 10) * 0.1) : 0);
   p.armor = plv('collar') + s('armor') + (m.armor || 0);
   p.cdMul = Math.max(0.3, 1 - 0.06 * plv('whisker') - 0.025 * s('cooldown') + (m.cd || 0));
-  p.spd = 150 * (1 + 0.08 * plv('paw') + 0.05 * s('move') + (m.move || 0));
+  p.spd = 150 * (1 + 0.08 * plv('paw') + 0.05 * s('move') + (m.move || 0) + (p.bonusSpd || 0));
   p.area = 1 + 0.1 * plv('tail') + 0.05 * s('area') + (m.area || 0);
   p.pspeed = 1 + 0.1 * plv('feather') + 0.1 * s('pspeed') + (m.pspeed || 0);
   p.dur = 1 + 0.1 * plv('cushion') + 0.15 * s('dur') + (m.dur || 0);
@@ -304,7 +304,7 @@ function recalc() {
   p.greed = 1 + 0.1 * plv('piggy') + 0.1 * s('greed') + (m.greed || 0);
   p.curse = 1 + 0.1 * plv('glare');
   p.regen = 0.3 * plv('snack') + 0.1 * s('recovery') + (m.regen || 0);
-  p.crit = 0.05 * plv('fang') + 0.02 * s('critC') + (m.crit || 0); p.critDmg = 0.25 * plv('hunter') + 0.1 * s('critD');
+  p.crit = 0.05 * plv('fang') + 0.02 * s('critC') + (m.crit || 0) + (p.bonusCrit || 0); p.critDmg = 0.25 * plv('hunter') + 0.1 * s('critD');
   p.leech = 0.3 * plv('warmFur') + 0.1 * s('leech'); p.knock = 1 + 0.25 * plv('heavyPaw') + 0.15 * s('knock');
   p.dodge = Math.min(0.5, 0.04 * plv('windBell') + 0.01 * s('dodge')); p.thorns = plv('thornScarf') + s('thorn');
   p.bossDmg = 0.15 * plv('bossBadge') + 0.05 * s('bossDmg');
@@ -313,7 +313,7 @@ function recalc() {
   p.coinDrop = 1 + 0.3 * plv('coinLuck') + 0.1 * s('coinDrop'); const sh = plv('shieldFur'); p.shieldCd = sh ? 14 - 2 * sh : s('shield') ? 15 : 0;
   p.berserk = plv('nightOwl') ? 0.1 + 0.1 * plv('nightOwl') : 0; p.stillRegen = plv('napPillow'); p.pierce = plv('awl') + s('pierce'); p.momentum = 0.08 * plv('dashShoes');
   p.curse += 0.1 * s('challenge'); p.greed += 0.15 * s('challenge') + (hasF('parasol') ? 0.05 : 0);
-  const mh = Math.max(20, Math.round((100 + (m.hp || 0) + (hasF('bowl') ? 10 : 0) + (hasF('fountain') ? 10 : 0)) * (1 + 0.2 * plv('belly') + 0.1 * s('maxhp'))));
+  const mh = Math.max(20, Math.round((100 + (m.hp || 0) + (p.bonusHp || 0) + (hasF('bowl') ? 10 : 0) + (hasF('fountain') ? 10 : 0)) * (1 + 0.2 * plv('belly') + 0.1 * s('maxhp'))));
   if (mh > p.maxHp) p.hp += mh - p.maxHp; p.maxHp = mh; p.hp = Math.min(p.hp, mh);
   G.revTotal = plv('ninelives') + s('revival');
   for (const w of p.weapons) computeW(w);
@@ -402,21 +402,21 @@ function mapDraw(c, x0, y0, x1, y1, gt) {
 
 /* ───────── spawning ───────── */
 function stageHp() {
-  const opening = G.stage.tier / 14;
-  const progress = opening + (1 - opening) * Math.min(1, G.t / 360);
+  const opening = G.stage.tier / 18;
+  const progress = opening + (1 - opening) * Math.min(1, G.t / 300);
   return 1 + (G.stage.hpMul - 1) * progress;
 }
-const minCrowd = m => Math.min(MAX_ENEMIES, Math.round((14 + 2 * G.stage.tier + 6 * m) * SPAWN_MUL));
+const minCrowd = m => Math.min(MAX_ENEMIES, Math.round((12 + 1.5 * G.stage.tier + 7.5 * m) * SPAWN_MUL));
 function spawn(type, o = {}) {
   const T = ENEMIES[type], p = G.p, elite = !!o.elite, m = G.t / 60;
   const fixed = !!(T.dash || T.boss || T.prop);
-  const hm = (T.prop ? 1 : T.boss ? (o.hpMul || 1) * (1 + 0.006 * G.level) : (1 + m * 0.14 + Math.max(0, m - 10) * 0.09 + Math.max(0, m - 30) * 0.25) * p.curse) * (T.prop ? 1 : stageHp());
+  const hm = (T.prop ? 1 : T.boss ? (o.hpMul || 1) * (1 + 0.006 * G.level) : (1 + m * 0.15 + Math.max(0, m - 7) * 0.13 + Math.max(0, m - 14) * 0.10 + Math.max(0, m - 20) * 0.30) * p.curse) * (T.prop ? 1 : stageHp());
   const a = o.ang ?? rand(TAU), dist = o.dist ?? viewR(), sc = elite ? 1.6 : 1;
   let sx = o.x, sy = o.y; if (sx === undefined) { if (T.dash) { sx = p.x + Math.cos(a) * dist; sy = p.y + Math.sin(a) * dist; } else [sx, sy] = spawnPos(a, dist); }
-  const pace = fixed ? 1 : (1.12 + 0.012 * Math.min(m, 20)) * (1 + (p.curse - 1) * 0.5);
+  const pace = fixed ? 1 : (1.05 + 0.015 * Math.min(m, 16)) * (1 + (p.curse - 1) * 0.5);
   const e = { type, T, x: sx, y: sy,
-    hp: T.hp * hm * (elite ? 8 + m * 0.35 : 1), spd: T.spd * (elite ? 0.9 : 1) * rand(0.92, 1.08) * pace,
-    dmg: T.dmg * (elite ? 1.4 : 1) * (1 + Math.min(m, 40) / 30 * 0.5), r: T.r * sc, xp: T.xp * (elite ? 10 : 1), elite, sc, flash: 0, hitT: 0, kx: 0, ky: 0, slow: 0, stun: 0,
+    hp: T.hp * hm * (elite ? 7 + m * 0.45 : 1), spd: T.spd * (elite ? 0.9 : 1) * rand(0.92, 1.08) * pace,
+    dmg: T.dmg * (elite ? 1.35 : 1) * (1 + Math.min(m, 30) / 20 * 0.45), r: T.r * sc, xp: T.xp * (elite ? 10 : 1), elite, sc, flash: 0, hitT: 0, kx: 0, ky: 0, slow: 0, stun: 0,
     yarnT: 0, boneT: 0, ballT: 0, petT: 0, seed: Math.random(), dead: false, face: 1, heavy: elite || fixed, fixed, vx: 0, vy: 0, life: 0, mode: 'chase', mt: 4, ms: 0, final: false };
   e.maxHp = e.hp; G.enemies.push(e); return e;
 }
@@ -424,7 +424,7 @@ function banner(text) { const b = $('#banner'); b.textContent = text; b.classLis
 let toastTimer = 0;
 function toast(text) { const b = $('#toast'); b.textContent = text; b.hidden = false; b.classList.toggle('top', state !== 'play'); clearTimeout(toastTimer); toastTimer = setTimeout(() => { b.hidden = true; }, 3200); }
 function buildWave(m) {
-  const R = G.stage.roster, n = R.length, mm = Math.min(m + G.stage.tier * 0.3, 29), f = mm / 30 * n, hi = Math.min(n - 1, Math.floor(f));
+  const R = G.stage.roster, n = R.length, mm = Math.min(m + G.stage.tier * 0.25, 19.5), f = mm / 20 * n, hi = Math.min(n - 1, Math.floor(f));
   const w = [[R[hi], 0.55]]; if (hi > 0) w.push([R[hi - 1], 0.35]); if (hi > 1) w.push([R[hi - 2], 0.15]);
   if (hi + 1 < n && (m >= 1 || G.stage.tier >= 3)) w.push([R[hi + 1], f % 1 > 0.6 ? 0.20 : 0.09]);
   G.wave = w; G.hi = hi;
@@ -448,40 +448,41 @@ function spawnUpdate(dt) {
   const t = G.t, p = G.p, m = Math.floor(t / 60), R = G.stage.roster;
   if (m !== G.waveMin) { G.waveMin = m; buildWave(m); }
   const bossAlive = G.boss && !G.boss.dead;
-  const rate = (1.6 + G.stage.tier * 0.19 + Math.min(m, 45) * 0.5) * SPAWN_MUL * p.curse * (t < G.hordeUntil ? 2.2 : 1) * (bossAlive ? 0.55 : 1);
+  const rate = (1.5 + G.stage.tier * 0.16 + Math.min(m, 30) * 0.65) * SPAWN_MUL * p.curse * (t < G.hordeUntil ? 2.2 : 1) * (bossAlive ? 0.55 : 1);
   G.acc += rate * dt;
   while (G.acc >= 1) { G.acc--; if (G.enemies.length < MAX_ENEMIES) spawnWaveEnemy(t < G.hordeUntil ? R[Math.max(0, G.hi - 1)] : waveType()); }
   for (let k = 0; k < 4 && G.enemies.length < minCrowd(m); k++) spawnWaveEnemy(waveType());
   if (t >= G.nextSwarm) {
-    G.nextSwarm += 90; const type = R[Math.max(0, G.hi - 1)], n = Math.round(Math.min(40, 12 + m * 2) * SPAWN_MUL);
+    G.nextSwarm += 75; const type = R[Math.max(0, G.hi - 1)], n = Math.round(Math.min(38, 11 + m * 2.4) * SPAWN_MUL);
     for (let i = 0; i < n; i++) if (G.enemies.length < MAX_ENEMIES) spawn(type, { ang: i / n * TAU, dist: viewR() * 0.95 });
     banner(ENEMIES[type].name + ' 떼가 몰려온다!'); sfx('warn');
   }
-  if (t >= G.nextHorde) { G.nextHorde += 180; G.hordeUntil = t + 22; banner(ENEMIES[R[Math.max(0, G.hi - 1)]].name + ' 대이동!'); sfx('warn'); }
+  if (t >= G.nextHorde) { G.nextHorde += 150; G.hordeUntil = t + 20; banner(ENEMIES[R[Math.max(0, G.hi - 1)]].name + ' 대이동!'); sfx('warn'); }
   if (t >= G.nextElite) {
-    G.nextElite += 120; if (!bossAlive) { const type = R[G.hi]; spawn(type, { elite: true }); banner('골목대장 ' + ENEMIES[type].name + ' 등장!'); sfx('warn'); }
+    G.nextElite += 85; if (!bossAlive) { const type = R[G.hi]; spawn(type, { elite: true }); banner('골목대장 ' + ENEMIES[type].name + ' 등장!'); sfx('warn'); }
   }
   if (t >= G.nextPack && !G.dev) {
     const betweenWaves = !bossAlive && G.nextBoss - t > 12 && t >= G.hordeUntil + 5 &&
-      G.nextHorde - t > 8 && G.nextSwarm - t > 8 && G.nextSwarm - t < 85 &&
-      G.nextElite - t > 8 && G.nextElite - t < 115 && !G.fx.some(f => f.type === 'warn');
+      G.nextHorde - t > 8 && G.nextSwarm - t > 8 && G.nextSwarm - t < 65 &&
+      G.nextElite - t > 8 && G.nextElite - t < 80 && !G.fx.some(f => f.type === 'warn');
     if (G.endT < 0 && betweenWaves && G.enemies.length <= MAX_ENEMIES - 5 && !G.enemies.some(e => e.T.dash && !e.dead)) {
-      const count = m >= 8 ? 5 : 3, ang = rand(TAU), d = viewR() + 70;
+      const count = m >= 6 ? 5 : 3, ang = rand(TAU), d = viewR() + 70;
       const spacing = ENEMIES[G.stage.dasher].r * 1.7;
       G.fx.push({ type: 'pack', x: p.x - Math.cos(ang) * d, y: p.y - Math.sin(ang) * d,
         ang, len: 2 * d, count, spacing, width: spacing * (count - 1) / 2 + ENEMIES[G.stage.dasher].r,
         t: 0, life: 1.7 });
       banner('무리 돌진! 표시된 길에서 벗어나세요'); sfx('warn');
       G.nextDash = Math.max(G.nextDash, t + 16);
-      G.nextPack = t + 95 - G.stage.tier * 2;
+      G.nextPack = t + 75 - G.stage.tier * 2;
     } else G.nextPack = t + 6;
   }
   if (t >= G.nextDash) {
-    G.nextDash += 24; const n = moreEnemies(1 + Math.min(4, Math.floor(m / 7))); sfx('warn');
+    G.nextDash += 22; const n = moreEnemies(1 + Math.min(4, Math.floor(m / 5))); sfx('warn');
     for (let i = 0; i < n; i++) { const a = rand(TAU), d = viewR() + 60; G.fx.push({ type: 'warn', x: p.x - Math.cos(a) * d, y: p.y - Math.sin(a) * d, ang: a, len: d * 2, t: 0, life: 1 + i * 0.3 }); }
   }
   if (t >= G.nextBoss) {
-    G.nextBoss += 600; G.bossN++; const n = G.bossN, mul = n === 1 ? 1 : n === 2 ? 2.6 : 5 * Math.pow(1.6, n - 3);
+    G.bossN++; const n = G.bossN, mul = n === 1 ? 1 : n === 2 ? 2.2 : 4.0 * Math.pow(1.6, n - 3);
+    G.nextBoss += n === 1 ? 420 : 360;
     const b = spawn(G.stage.boss, { hpMul: mul }); b.final = n === 3 && !G.endless; G.boss = b;
     banner(ENEMIES[G.stage.boss].name + ' 등장!'); sfx('warn');
   }
@@ -1635,17 +1636,27 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 const ROLE = { atk: '공격', def: '방어', buf: '강화', util: '보조', risk: '도전', ally: '동료', comp: '함께 나감' };
 const roleChip = r => el('span', 'role ' + r, ROLE[r]);
 function nameEl(name, role) { const n = el('div', 'nm'); n.appendChild(document.createTextNode(name)); if (role) n.appendChild(roleChip(role)); return n; }
+const evoReady = w => !w.evo && w.lv >= WMAX && plv(WEAPONS[w.id].evo.needs) > 0;
+const passiveFor = pid => Object.keys(WEAPONS).find(k => WEAPONS[k].evo.needs === pid);
+function fillSlots(box, items, max, cls, size = 24) {
+  box.textContent = '';
+  for (const it of items) {
+    const isW = cls === '', ready = isW && evoReady(it);
+    const pairW = !isW ? passiveFor(it.id) : null;
+    const paired = !isW && pairW && G.p.weapons.some(w => w.id === pairW && !w.evo);
+    const d = el('div', 'slot ' + cls + (it.evo ? ' evo' : '') + (ready ? ' evo-ready' : '') + (paired ? ' paired' : ''));
+    d.appendChild(mkIcon(it.id === 'tuna' && it.evo ? 'goldtuna' : it.id, size));
+    const lbl = it.evo ? (it.lb ? '★+' + it.lb : '★') : ready ? '8!' : (it.lb ? '8+' + it.lb : it.lv);
+    d.appendChild(el('b', '', lbl));
+    if (isW) d.title = wname(it) + (ready ? ' (상자에서 진화 가능!)' : '');
+    else d.title = PASSIVES[it.id].name + (paired ? ` (${WEAPONS[pairW].name} 진화 재료)` : '');
+    box.appendChild(d);
+  }
+  for (let i = items.length; i < max; i++) box.appendChild(el('div', 'slot ' + cls));
+}
 function renderSlots() {
-  const fill = (box, items, max, cls) => {
-    box.textContent = '';
-    for (const it of items) {
-      const d = el('div', 'slot ' + cls + (it.evo ? ' evo' : ''));
-      d.appendChild(mkIcon(it.id === 'tuna' && it.evo ? 'goldtuna' : it.id, 24));
-      d.appendChild(el('b', '', it.evo ? '★' : it.lv)); box.appendChild(d);
-    }
-    for (let i = items.length; i < max; i++) box.appendChild(el('div', 'slot ' + cls));
-  };
-  fill($('#slots'), G.p.weapons, MAXW, ''); fill($('#slotsP'), G.p.passives, MAXP, 'p');
+  fillSlots($('#slots'), G.p.weapons, MAXW, '');
+  fillSlots($('#slotsP'), G.p.passives, MAXP, 'p');
 }
 
 /* ───────── the hideout and adoption ───────── */
@@ -1826,7 +1837,7 @@ function refreshBook() {
   const row = (ic, name, desc, extra, locked, role) => { const r = el('div', 'item' + (locked ? ' lockrow' : '')); r.appendChild(ic); const m = el('div'); m.appendChild(nameEl(name, role)); m.appendChild(el('div', 'ds', desc)); if (extra) m.appendChild(el('div', 'ev', extra)); r.appendChild(m); box.appendChild(r); };
   if (bookTab === 'w') for (const id of Object.keys(WEAPONS)) { const D = WEAPONS[id], ok = unlocked('w', id); row(mkIcon(id, 40), D.name, ok ? D.desc : '조건: ' + LOCK.w[id].desc, `진화: ${PASSIVES[D.evo.needs].name} → ${D.evo.name}` + (save.stats.evolved[id] ? ' (달성)' : ''), !ok, D.role); }
   else if (bookTab === 'p') for (const id of Object.keys(PASSIVES)) { const D = PASSIVES[id], ok = unlocked('p', id), use = Object.keys(WEAPONS).find(k => WEAPONS[k].evo.needs === id); row(mkIcon(id, 40), D.name, ok ? `${D.desc} (최대 Lv ${D.max})` : '조건: ' + LOCK.p[id].desc, use ? `${WEAPONS[use].name} 진화 재료` : '', !ok, D.role); }
-  else for (const sid of Object.keys(STAGES)) { const S = STAGES[sid]; box.appendChild(el('div', 'grouphead', S.name)); for (const t of [...S.roster, S.dasher, S.boss]) { const T = ENEMIES[t]; row(mkEnemy(t, 40), T.name, T.boss ? '10분마다 나타나는 보스' : T.dash ? '화면을 가로질러 돌진한다' : `체력 ${T.hp} · 속도 ${T.spd}`, '', false); } }
+  else for (const sid of Object.keys(STAGES)) { const S = STAGES[sid]; box.appendChild(el('div', 'grouphead', S.name)); for (const t of [...S.roster, S.dasher, S.boss]) { const T = ENEMIES[t]; row(mkEnemy(t, 40), T.name, T.boss ? '7분·14분·20분에 나타나는 보스' : T.dash ? '화면을 가로질러 돌진한다' : `체력 ${T.hp} · 속도 ${T.spd}`, '', false); } }
 }
 function refreshAch() {
   const done = ACHS.filter(a => save.ach[a.id]).length; $('#achCount').textContent = `${done} / ${ACHS.length} 달성`;
@@ -1840,38 +1851,119 @@ let curChoices = [], banMode = false;
 const UP_TXT = { dmg: v => `피해 +${v}`, amount: v => `개수 +${v}`, pierce: v => `관통 +${v}`, area: v => `범위 +${Math.round(v * 100)}%`, cd: v => `쿨다운 ${Math.round(v * 100)}%`, speed: v => `속도 +${Math.round(v * 100)}%`, dur: v => `지속시간 +${Math.round(v * 100)}%`,
   tipMul: v => `꼬리 끝 피해 +${v}배`, punchMul: v => `펀치 피해 +${v}배` };
 const upText = u => Object.keys(u).map(k => UP_TXT[k] ? UP_TXT[k](u[k]) : '').filter(Boolean).join(', ');
+const LB_MODES = [
+  { id: 'dmg', label: '피해 +15%, 범위 +6%', apply: w => { w.lbDmg += 0.15; w.lbArea += 0.06; } },
+  { id: 'cd', label: '피해 +10%, 쿨다운 -6%', apply: w => { w.lbDmg += 0.10; w.lbCd += 0.06; } },
+  { id: 'area', label: '피해 +12%, 범위 +12%', apply: w => { w.lbDmg += 0.12; w.lbArea += 0.12; } },
+];
+const STAT_MODES = [
+  { id: 'might', icon: 'catnip', name: '고양이 각성: 힘', desc: '모든 공격력 +6% (이번 판 영구)', apply: p => { p.bonusMight += 0.06; } },
+  { id: 'hp', icon: 'belly', name: '고양이 각성: 체력', desc: '최대 체력 +15, 체력 35 회복', apply: p => { p.bonusHp += 15; p.hp = Math.min(p.maxHp + 15, p.hp + 35); } },
+  { id: 'crit', icon: 'fang', name: '고양이 각성: 날렵함', desc: '치명타 확률 +4%, 이동속도 +3%', apply: p => { p.bonusCrit += 0.04; p.bonusSpd += 0.03; } },
+];
 function rollChoices() {
   const p = G.p, pool = [];
   for (const id of Object.keys(WEAPONS)) { if (G.banned[id] || !unlocked('w', id)) continue; const w = p.weapons.find(x => x.id === id); if (w) { if (!w.evo && w.lv < WMAX) pool.push({ kind: 'w', id, wt: 3 }); } else if (p.weapons.length < MAXW) pool.push({ kind: 'w', id, wt: 2 }); }
   for (const id of Object.keys(PASSIVES)) { if (G.banned[id] || !unlocked('p', id)) continue; const s = p.passives.find(x => x.id === id); if (s) { if (s.lv < PASSIVES[id].max) pool.push({ kind: 'p', id, wt: 3 }); } else if (p.passives.length < MAXP) pool.push({ kind: 'p', id, wt: 2 }); }
   const n = 3 + (Math.random() < Math.min(0.6, (p.luck - 1) * 0.6) ? 1 : 0), out = [];
   while (out.length < n && pool.length) { let r = rand(pool.reduce((s, c) => s + c.wt, 0)), i = 0; for (; i < pool.length - 1; i++) { r -= pool[i].wt; if (r <= 0) break; } out.push(pool.splice(i, 1)[0]); }
-  if (!out.length) out.push({ kind: 'heal' }, { kind: 'coin' });
+  if (out.length < 3) {
+    const maxed = p.weapons.filter(w => w.evo || w.lv >= WMAX).slice().sort(() => Math.random() - 0.5);
+    let addedLb = 0;
+    for (const w of maxed) {
+      if (out.length >= 3 || addedLb >= 2) break;
+      if (out.some(c => c.kind === 'limit' && c.id === w.id)) continue;
+      out.push({ kind: 'limit', id: w.id, mode: pick(LB_MODES).id });
+      addedLb++;
+    }
+    if (out.length < 3) {
+      const st = pick(STAT_MODES);
+      out.push({ kind: 'stat', id: st.id });
+    }
+    if (out.length < 3) out.push({ kind: p.hp < p.maxHp * 0.75 ? 'heal' : 'coin' });
+  }
   return out;
+}
+function evoMeta(ch) {
+  const p = G.p;
+  if (ch.kind === 'w') {
+    const w = p.weapons.find(x => x.id === ch.id), D = WEAPONS[ch.id], pid = D.evo.needs, P = PASSIVES[pid], hasP = plv(pid) > 0;
+    const nextLv = w ? w.lv + 1 : 1;
+    if (hasP && nextLv >= WMAX) return { state: 'ready', icon: pid, text: `Lv ${WMAX} 달성! 다음 상자에서 「${D.evo.name}」 진화!` };
+    if (hasP) return { state: 'match', icon: pid, text: `${P.name} 보유 중! Lv ${WMAX} 달성 시 「${D.evo.name}」 진화` };
+    return { state: 'miss', icon: pid, text: `진화 재료: ${P.name} (미보유) → ${D.evo.name}` };
+  }
+  if (ch.kind === 'p') {
+    const wid = passiveFor(ch.id); if (!wid) return null;
+    const W = WEAPONS[wid], w = p.weapons.find(x => x.id === wid), s = p.passives.find(x => x.id === ch.id);
+    if (w && w.evo) return { state: 'done', icon: wid === 'tuna' ? 'goldtuna' : wid, text: `「${W.evo.name}」 진화 완료` };
+    if (w && w.lv >= WMAX && !s) return { state: 'ready', icon: wid, text: `지금 선택하면 「${W.evo.name}」 진화 조건 달성! (상자에서 진화)` };
+    if (w && !s) return { state: 'match', icon: wid, text: `보유 중 ${W.name}(Lv ${w.lv}) 진화 재료! → 「${W.evo.name}」` };
+    if (w && s) return { state: 'match', icon: wid, text: `보유 중 ${W.name}(Lv ${w.lv}) 진화 짝 · 재료 확보됨` };
+    return { state: 'miss', icon: wid, text: `진화 짝: ${W.name} (미보유) → ${W.evo.name}` };
+  }
+  return null;
 }
 function choiceInfo(ch) {
   const p = G.p;
-  if (ch.kind === 'w') { const w = p.weapons.find(x => x.id === ch.id), D = WEAPONS[ch.id];
-    return { icon: ch.id, name: D.name, role: D.role, tag: w ? `Lv ${w.lv} → ${w.lv + 1}` : '새 무기', isNew: !w, desc: w ? upText(D.ups[w.lv - 1]) : D.desc, ev: `진화 재료: ${PASSIVES[D.evo.needs].name}` }; }
-  if (ch.kind === 'p') { const s = p.passives.find(x => x.id === ch.id), P = PASSIVES[ch.id], use = Object.keys(WEAPONS).find(k => WEAPONS[k].evo.needs === ch.id);
-    return { icon: ch.id, name: P.name, role: P.role, tag: s ? `Lv ${s.lv} → ${s.lv + 1}` : '새 장신구', isNew: !s, desc: P.desc, ev: use ? `${WEAPONS[use].name} 진화에 필요` : '' }; }
-  if (ch.kind === 'heal') return { icon: 'churu', name: '츄르 한 봉', tag: '간식', desc: '체력 40 회복', ev: '' };
-  return { icon: 'coin', name: '동전 주머니', tag: '용돈', desc: `동전 +${Math.round(25 * G.p.greed * GN.COIN_MUL)}`, ev: '' };
+  if (ch.kind === 'w') {
+    const w = p.weapons.find(x => x.id === ch.id), D = WEAPONS[ch.id], ev = evoMeta(ch);
+    const nextLv = w ? w.lv + 1 : 1;
+    const tag = w ? `사용 중 · Lv ${w.lv} → ${nextLv >= WMAX ? 'MAX' : nextLv}` : '새 무기';
+    const cardCls = ev.state === 'ready' ? 'evo-ready' : ev.state === 'match' ? 'evo-match' : w ? 'owned' : '';
+    return { icon: ch.id, name: D.name, role: D.role, tag, tagCls: w ? 'owned' : 'new', cardCls, desc: w ? upText(D.ups[w.lv - 1]) : D.desc, evo: ev };
+  }
+  if (ch.kind === 'p') {
+    const s = p.passives.find(x => x.id === ch.id), P = PASSIVES[ch.id], ev = evoMeta(ch);
+    const nextLv = s ? s.lv + 1 : 1;
+    const tag = s ? `사용 중 · Lv ${s.lv} → ${nextLv >= P.max ? 'MAX' : nextLv}` : '새 장신구';
+    const cardCls = ev && ev.state === 'ready' ? 'evo-ready' : ev && ev.state === 'match' ? 'evo-match' : s ? 'owned' : '';
+    return { icon: ch.id, name: P.name, role: P.role, tag, tagCls: s ? 'owned' : 'new', cardCls, desc: P.desc, evo: ev };
+  }
+  if (ch.kind === 'limit') {
+    const w = p.weapons.find(x => x.id === ch.id), M = LB_MODES.find(m => m.id === ch.mode) || LB_MODES[0];
+    const ic = ch.id === 'tuna' && w && w.evo ? 'goldtuna' : ch.id;
+    return { icon: ic, name: w ? wname(w) : WEAPONS[ch.id].name, role: 'atk', tag: `한계 돌파 +${(w ? w.lb : 0) + 1}`, tagCls: 'limit', cardCls: 'limit', desc: M.label, evo: null };
+  }
+  if (ch.kind === 'stat') {
+    const S = STAT_MODES.find(m => m.id === ch.id) || STAT_MODES[0];
+    return { icon: S.icon, name: S.name, role: 'buf', tag: '영구 강화', tagCls: 'limit', cardCls: 'limit', desc: S.desc, evo: null };
+  }
+  if (ch.kind === 'heal') return { icon: 'churu', name: '츄르 한 봉', tag: '간식', tagCls: '', cardCls: '', desc: '체력 50 회복', evo: null };
+  return { icon: 'coin', name: '동전 주머니', tag: '용돈', tagCls: '', cardCls: '', desc: `동전 +${Math.round(35 * G.p.greed * GN.COIN_MUL)}`, evo: null };
+}
+function renderLoadout() {
+  const wrap = $('#lvLoadout'); if (!wrap) return;
+  wrap.textContent = '';
+  const mk = (label, items, max, cls) => {
+    const g = el('div', 'lg'); g.appendChild(el('span', '', label));
+    const s = el('div', 'slots'); fillSlots(s, items, max, cls, 26); g.appendChild(s); return g;
+  };
+  wrap.appendChild(mk('무기', G.p.weapons, MAXW, ''));
+  wrap.appendChild(mk('장신구', G.p.passives, MAXP, 'p'));
 }
 function openLevelUp(keep) {
   state = 'levelup'; if (!keep) { curChoices = rollChoices(); banMode = false; sfx('lvl'); }
   $('#lvTitle').textContent = banMode ? '이번 판에서 뺄 것을 고르세요' : `레벨 ${G.level - G.pendingLv + 1} 달성!`;
+  renderLoadout();
   const box = $('#choices'); box.textContent = '';
   curChoices.forEach((ch, i) => {
-    const I = choiceInfo(ch), b = el('button', 'choice' + (banMode ? ' ban' : '')); b.type = 'button'; b.appendChild(mkIcon(I.icon, 52));
-    const d = el('div'), nm = el('div', 'nm'); nm.appendChild(document.createTextNode(I.name)); if (I.role) nm.appendChild(roleChip(I.role)); nm.appendChild(el('span', 'tag' + (I.isNew ? ' new' : ''), I.tag)); d.appendChild(nm);
-    d.appendChild(el('div', 'ds', I.desc)); if (I.ev) d.appendChild(el('div', 'ev', I.ev)); b.appendChild(d);
+    const I = choiceInfo(ch), b = el('button', 'choice' + (I.cardCls ? ' ' + I.cardCls : '') + (banMode ? ' ban' : '')); b.type = 'button'; b.appendChild(mkIcon(I.icon, 52));
+    const d = el('div'), nm = el('div', 'nm'); nm.appendChild(document.createTextNode(I.name)); if (I.role) nm.appendChild(roleChip(I.role)); nm.appendChild(el('span', 'tag' + (I.tagCls ? ' ' + I.tagCls : ''), I.tag)); d.appendChild(nm);
+    d.appendChild(el('div', 'ds', I.desc));
+    if (I.evo) {
+      const er = el('div', 'evo-row ' + I.evo.state);
+      er.appendChild(mkIcon(I.evo.icon, 20));
+      er.appendChild(el('span', '', I.evo.text));
+      d.appendChild(er);
+    }
+    b.appendChild(d);
     b.addEventListener('click', () => pickChoice(i)); box.appendChild(b);
   });
-  const filler = curChoices[0].kind === 'heal' || curChoices[0].kind === 'coin';
-  const rr = $('#btnReroll'); rr.textContent = `다시 뽑기 ${G.rerolls}`; rr.disabled = G.rerolls <= 0 || filler;
+  const hasNormal = curChoices.some(c => c.kind === 'w' || c.kind === 'p');
+  const rr = $('#btnReroll'); rr.textContent = `다시 뽑기 ${G.rerolls}`; rr.disabled = G.rerolls <= 0 || !hasNormal;
   const sk = $('#btnSkip'); sk.textContent = `건너뛰기 ${G.skips}`; sk.disabled = G.skips <= 0;
-  const bn = $('#btnBanish'); bn.textContent = banMode ? '취소' : `제외 ${G.banishes}`; bn.disabled = (!banMode && G.banishes <= 0) || filler;
+  const bn = $('#btnBanish'); bn.textContent = banMode ? '취소' : `제외 ${G.banishes}`; bn.disabled = (!banMode && G.banishes <= 0) || !hasNormal;
   show('#ovLevel');
 }
 function nextLevelOrResume() { G.pendingLv--; if (G.pendingLv > 0) openLevelUp(); else resume(); }
@@ -1881,8 +1973,10 @@ function pickChoice(i) {
   logPick(choiceKey(ch)); if ((ch.kind === 'w' || ch.kind === 'p') && G.log.order.length < 80) G.log.order.push([Math.round(G.t), ch.id]);
   if (ch.kind === 'w') { const w = p.weapons.find(x => x.id === ch.id); if (w) w.lv++; else addWeapon(ch.id); }
   else if (ch.kind === 'p') { const s = p.passives.find(x => x.id === ch.id); if (s) s.lv++; else p.passives.push({ id: ch.id, lv: 1 }); }
-  else if (ch.kind === 'heal') p.hp = Math.min(p.maxHp, p.hp + 40);
-  else gainCoins(25);
+  else if (ch.kind === 'limit') { const w = p.weapons.find(x => x.id === ch.id), M = LB_MODES.find(m => m.id === ch.mode) || LB_MODES[0]; if (w) { w.lb = (w.lb || 0) + 1; M.apply(w); } }
+  else if (ch.kind === 'stat') { const S = STAT_MODES.find(m => m.id === ch.id) || STAT_MODES[0]; S.apply(p); }
+  else if (ch.kind === 'heal') p.hp = Math.min(p.maxHp, p.hp + 50);
+  else gainCoins(35);
   recalc(); renderSlots(); nextLevelOrResume();
 }
 
@@ -1892,10 +1986,17 @@ function openBox() {
   const bl = 1 + 0.25 * shopLv('boxLuck'), r = Math.random(), n = r < 0.04 * p.luck * bl ? 5 : r < 0.26 * p.luck * bl ? 3 : 1;
   for (let i = 0; i < n; i++) {
     const evo = p.weapons.find(w => !w.evo && w.lv >= WMAX && plv(WEAPONS[w.id].evo.needs) > 0);
-    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ icon: evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
+    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ icon: evo.id === 'tuna' ? 'goldtuna' : evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
     const ups = [...p.weapons.filter(w => !w.evo && w.lv < WMAX).map(w => ({ w })), ...p.passives.filter(s => s.lv < PASSIVES[s.id].max).map(s => ({ s }))];
     if (ups.length) { const u = pick(ups); if (u.w) { u.w.lv++; items.push({ icon: u.w.id, name: WEAPONS[u.w.id].name, desc: `Lv ${u.w.lv}로 강화` }); } else { u.s.lv++; items.push({ icon: u.s.id, name: PASSIVES[u.s.id].name, desc: `Lv ${u.s.lv}로 강화` }); } }
-    else { p.hp = p.maxHp; items.push({ icon: 'churu', name: '츄르 잔치', desc: '체력을 모두 회복' }); break; }
+    else {
+      const maxed = p.weapons.filter(w => w.evo || w.lv >= WMAX);
+      if (maxed.length) {
+        const w = pick(maxed), M = pick(LB_MODES);
+        w.lb = (w.lb || 0) + 1; M.apply(w);
+        items.push({ icon: w.id === 'tuna' && w.evo ? 'goldtuna' : w.id, name: `${wname(w)} +${w.lb}`, desc: `한계 돌파! ${M.label}`, evo: true });
+      } else { p.hp = p.maxHp; items.push({ icon: 'churu', name: '츄르 잔치', desc: '체력을 모두 회복' }); break; }
+    }
   }
   const bonus = Math.floor(rand(20, 50) * n); gainCoins(bonus);
   recalc(); renderSlots(); sfx('box'); checkAchs();
@@ -1909,9 +2010,26 @@ function openBox() {
 /* pause, end */
 function buildRows(box) {
   box.textContent = '';
-  const row = (ic, name, desc, lv, max, evo, role) => { const r = el('div', 'item'); r.appendChild(mkIcon(ic, 40)); const m = el('div'); m.appendChild(nameEl(name, role)); m.appendChild(el('div', 'ds', desc)); r.appendChild(m); r.appendChild(el('span', 'num', evo ? '진화' : `Lv ${lv}/${max}`)); box.appendChild(r); };
-  for (const w of G.p.weapons) row(w.id, wname(w), w.evo ? WEAPONS[w.id].evo.desc : WEAPONS[w.id].desc, w.lv, WMAX, w.evo, WEAPONS[w.id].role);
-  for (const s of G.p.passives) row(s.id, PASSIVES[s.id].name, PASSIVES[s.id].desc, s.lv, PASSIVES[s.id].max, false, PASSIVES[s.id].role);
+  const row = (ic, name, desc, lvText, role, sub) => {
+    const r = el('div', 'item'); r.appendChild(mkIcon(ic, 40));
+    const m = el('div'); m.appendChild(nameEl(name, role)); m.appendChild(el('div', 'ds', desc));
+    if (sub) m.appendChild(el('div', 'ev', sub));
+    r.appendChild(m); r.appendChild(el('span', 'num', lvText)); box.appendChild(r);
+  };
+  for (const w of G.p.weapons) {
+    const D = WEAPONS[w.id], pid = D.evo.needs, hasP = plv(pid) > 0;
+    const sub = w.evo ? (w.lb ? `진화 완료 · 한계 돌파 +${w.lb}` : '진화 완료')
+      : evoReady(w) ? `★ 진화 준비 완료! 상자에서 「${D.evo.name}」`
+      : hasP ? `진화 재료 ${PASSIVES[pid].name} 보유 중 (Lv ${WMAX} 시 진화)`
+      : `진화 재료: ${PASSIVES[pid].name} (미보유)`;
+    const lvText = w.evo ? (w.lb ? `★+${w.lb}` : '진화') : evoReady(w) ? '진화 대기' : `Lv ${w.lv}/${WMAX}`;
+    row(w.id === 'tuna' && w.evo ? 'goldtuna' : w.id, wname(w), w.evo ? D.evo.desc : D.desc, lvText, D.role, sub);
+  }
+  for (const s of G.p.passives) {
+    const wid = passiveFor(s.id), w = wid ? G.p.weapons.find(x => x.id === wid) : null;
+    const sub = !wid ? '' : w && w.evo ? `「${WEAPONS[wid].evo.name}」 진화 완료` : w ? `★ 보유 중 ${WEAPONS[wid].name}(Lv ${w.lv})의 진화 재료` : `${WEAPONS[wid].name} 진화 재료 (미보유)`;
+    row(s.id, PASSIVES[s.id].name, PASSIVES[s.id].desc, `Lv ${s.lv}/${PASSIVES[s.id].max}`, PASSIVES[s.id].role, sub);
+  }
   for (const m of G.squad) { const r = el('div', 'item'); r.appendChild(mkCat(m.breed, 28)); const d = el('div'); d.appendChild(nameEl(m.name, 'ally')); d.appendChild(el('div', 'ds', `${CATS[m.breed].name} · ${ALLY[m.breed].desc}`)); r.appendChild(d); r.appendChild(el('span', 'num', m.stars > 1 ? '★'.repeat(m.stars) : '')); box.appendChild(r); }
 }
 function pause() {
@@ -1932,7 +2050,7 @@ function finish() {
   S.kills += G.kills; S.coins += G.earned; S.boxes += G.boxes; S.bossKills += G.bossKills; S.rescues = (S.rescues || 0) + G.rescueCount; G.merged = true;
   save.coins += gain; writeSave(); if (won) sfx('win');
   $('#endTitle').textContent = won ? `${G.stage.name}의 왕이 되었다!` : G.cleared ? '무한 모드 종료' : '골목은 험하다';
-  $('#endSub').textContent = won ? `30분을 버티고 ${ENEMIES[G.stage.boss].name}을 물리쳤습니다. 클리어 보너스 동전 200개를 받았습니다.` : `${G.stage.name}에서 ${fmtTime(G.t)}까지 버텼습니다. 모은 동전으로 단련하고 다시 도전하세요.`;
+  $('#endSub').textContent = won ? `20분을 버티고 ${ENEMIES[G.stage.boss].name}을 물리쳤습니다. 클리어 보너스 동전 200개를 받았습니다.` : `${G.stage.name}에서 ${fmtTime(G.t)}까지 버텼습니다. 모은 동전으로 단련하고 다시 도전하세요.`;
   const facts = $('#endFacts'); facts.textContent = '';
   for (const [v, l] of [[fmtTime(G.t), '버틴 시간'], [num(G.kills), '처치'], [G.level, '레벨'], ['+' + num(gain), '동전']]) { const d = el('div'); d.appendChild(el('b', '', v)); d.appendChild(el('span', '', l)); facts.appendChild(d); }
   const ea = $('#endAch'); ea.textContent = '';
@@ -2021,7 +2139,7 @@ function startDev() {
   save.cat = C.cat; save.skill = C.skill; save.stage = bossStage(C.boss); save.endless = false; save.home.companion = null;
   devNoShop = !C.shop;
   try { newRun(); } finally { save.cat = keep.cat; save.skill = keep.skill; save.stage = keep.stage; save.endless = keep.endless; save.home.companion = keep.comp; }
-  const p = G.p, T0 = [600, 1200, 1800][C.phase - 1];
+  const p = G.p, T0 = [420, 840, 1200][C.phase - 1];
   G.dev = { god: C.god, mobs: C.mobs, shop: C.shop, hits: 0, taken: 0, start: T0, killT: 0, bossBy: {} };
   p.weapons.length = 0; p.passives.length = 0; G.squad = [];
   for (const id of Object.keys(C.w)) if (C.w[id] > 0 && WEAPONS[id]) p.weapons.push({ id, lv: Math.min(WMAX, C.w[id]), evo: !!C.e[id] && C.w[id] >= WMAX && !!WEAPONS[id].evo, t: 0.4, ang: 0, burst: 0, bt: 0, tt: 0, pets: [], S: null });
@@ -2029,7 +2147,7 @@ function startDev() {
   recalc(); p.hp = p.maxHp;
   G.need = Infinity; G.pendingLv = 0; G.t = T0; G.waveMin = -1;
   G.nextBoss = G.nextElite = G.nextProp = G.nextRescue = G.nextHorde = 1e9; G.nextSwarm = T0 + 45; G.nextDash = C.mobs ? T0 + 20 : 1e9;
-  G.bossN = C.phase; const b = spawn(C.boss, { hpMul: [1, 2.6, 5][C.phase - 1], dist: 340 }); b.final = false; G.boss = b;
+  G.bossN = C.phase; const b = spawn(C.boss, { hpMul: [1, 2.2, 4.0][C.phase - 1], dist: 340 }); b.final = false; G.boss = b;
   renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); speedLabel(); resume();
   banner(ENEMIES[C.boss].name + ' 등장!'); sfx('warn');
 }

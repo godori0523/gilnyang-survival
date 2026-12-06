@@ -27,11 +27,11 @@ const BOT = `window.__bot = (o = {}) => {
   const g = window.__gilnyang, GN = window.GN, s = g.save;
   s.mute = true; s.unlockAll = true; s.stage = o.stage || 'alley'; s.cat = o.cat || 'cheese'; s.home.furn = {}; s.home.companion = null; s.endless = false;
   s.shop = {}; if (o.shop && o.shop !== 'none') for (const id in GN.SHOP) s.shop[id] = o.shop === 'full' ? GN.SHOP[id].max : Math.ceil(GN.SHOP[id].max / 2);
-  g.start(); const G = g.run(), maxT = o.maxT || 2000; let i = 0, ang = Math.random() * 6;
+  g.start(); const G = g.run(), maxT = o.maxT || 1400; let i = 0, ang = Math.random() * 6;
   if (o.god) G.dev = { god: true, mobs: true, shop: true, hits: 0, taken: 0, start: 0, killT: 0, bossBy: {} };
   while (g.state() !== 'over' && G.t < maxT) {
     const st = g.state();
-    if (st === 'levelup') { const ch = g.choices(); let bi = 0, bs = -1; ch.forEach((c, k) => { const own = c.kind === 'w' ? G.p.weapons.find(x => x.id === c.id) : c.kind === 'p' ? G.p.passives.find(x => x.id === c.id) : null; const sc = (c.kind === 'w' ? 2 : 1) + (own ? 1.5 : 0) + Math.random(); if (sc > bs) { bs = sc; bi = k; } }); g.pick(bi); continue; }
+    if (st === 'levelup') { const ch = g.choices(); let bi = 0, bs = -1; ch.forEach((c, k) => { const own = c.kind === 'w' ? G.p.weapons.find(x => x.id === c.id) : c.kind === 'p' ? G.p.passives.find(x => x.id === c.id) : null; const pair = c.kind === 'p' && G.p.weapons.some(w => GN.WEAPONS[w.id].evo.needs === c.id); const sc = (c.kind === 'limit' ? 3.5 : c.kind === 'stat' ? 2.5 : c.kind === 'w' ? 2 : c.kind === 'p' ? 1 : 0.5) + (own ? 1.5 : 0) + (pair ? 2.2 : 0) + Math.random(); if (sc > bs) { bs = sc; bi = k; } }); g.pick(bi); continue; }
     if (st === 'box') { document.querySelector('#btnBox').click(); continue; }
     if (st !== 'play') break;
     const p = G.p;
@@ -49,8 +49,8 @@ const BOT = `window.__bot = (o = {}) => {
     i++; g.step(1 / 60);
   }
   g.move(0, 0);
-  const res = { stage: s.stage, shop: o.shop || 'none', t: Math.round(G.t), lv: G.level, won: !!G.won, killer: G.log.killer, kills: G.kills, evo: G.p.weapons.filter(w => w.evo).length,
-    weapons: G.p.weapons.map(w => w.id + w.lv + (w.evo ? '*' : '')).join(' '), taken: G.dev ? Math.round(G.dev.taken) : undefined };
+  const res = { stage: s.stage, shop: o.shop || 'none', t: Math.round(G.t), lv: G.level, won: !!G.won, killer: G.log.killer, kills: G.kills, evo: G.p.weapons.filter(w => w.evo).length, lb: G.p.weapons.reduce((s, w) => s + (w.lb || 0), 0),
+    weapons: G.p.weapons.map(w => w.id + w.lv + (w.evo ? '*' : '') + (w.lb ? '+' + w.lb : '')).join(' '), taken: G.dev ? Math.round(G.dev.taken) : undefined };
   if (g.state() !== 'over') window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
   return res;
 };`;

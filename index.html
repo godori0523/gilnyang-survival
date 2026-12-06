@@ -45,6 +45,9 @@ body{background:var(--road);color:var(--ink);font-family:var(--body);overflow:hi
 .slot canvas{width:100%;height:100%;display:block}
 .slot b{position:absolute;right:-4px;bottom:-5px;font-size:10px;line-height:1;background:var(--ink);color:var(--paper);border-radius:5px;padding:1px 3px;font-weight:400}
 .slot.evo{background:var(--butter)}
+.slot.evo-ready{background:#fff6cc;border-color:#d48806;box-shadow:0 0 0 1.5px #f5bd68}
+.slot.evo-ready b{background:#c96d00;color:#fff}
+.slot.p.paired{box-shadow:inset 0 0 0 2px #d48806}
 @media (max-width:480px){.slots{grid-template-columns:repeat(6,19px);gap:2px}.slot{width:19px;height:19px;border-radius:6px}}
 #timer{font-size:30px;line-height:1;color:var(--paper);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;font-variant-numeric:tabular-nums}
 .stats{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:13px;min-width:0}
@@ -153,15 +156,33 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 .choices{display:flex;flex-direction:column;gap:9px}
 .choice{font-family:var(--body);color:var(--ink);text-align:left;display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;
   background:var(--paper-2);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:9px 12px;cursor:pointer}
+.choice.owned{background:#fff8eb}
+.choice.evo-match{background:#fff4d4;border-color:#b86b00;box-shadow:0 4px 0 #b86b00}
+.choice.evo-ready{background:linear-gradient(135deg,#fff4c2,#ffe394);border-color:#a85500;box-shadow:0 4px 0 #a85500}
+.choice.limit{background:linear-gradient(135deg,#e9faf5,#d2f2e8);border-color:#236c5e;box-shadow:0 4px 0 #236c5e}
 .choice:hover{background:var(--butter)}
 .choice.ban{border-style:dashed}
 .choice.ban:hover{background:var(--salmon)}
 .choice:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-.choice canvas{width:52px;height:52px;background:var(--paper);border:2px solid var(--ink);border-radius:12px}
-.nm{font-family:var(--display);font-size:17px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.choice>canvas{width:52px;height:52px;background:var(--paper);border:2px solid var(--ink);border-radius:12px}
+.nm{font-family:var(--display);font-size:17px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .choice .nm{font-size:19px}
-.tag{font-size:12px;background:var(--ink);color:var(--paper);border-radius:7px;padding:2px 7px}
+.tag{font-size:12px;background:var(--ink);color:var(--paper);border-radius:7px;padding:2px 7px;white-space:nowrap}
 .tag.new{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.tag.owned{background:#2d7a6d;color:#fff}
+.tag.limit{background:#1f5f53;color:#fff8dc}
+.evo-row{display:flex;align-items:center;gap:6px;margin-top:5px;padding:3px 7px;border-radius:9px;font-size:12px;line-height:1.35;background:rgba(56,43,45,.06);color:var(--muted)}
+.evo-row canvas{width:20px;height:20px;flex:none;border:1.5px solid var(--ink);border-radius:6px;background:var(--paper)}
+.evo-row.miss canvas{opacity:.45;filter:grayscale(.6)}
+.evo-row.match{background:#ffebc2;color:#6b3b00;border:1.5px solid #d48806;font-family:var(--display);font-size:12.5px}
+.evo-row.ready{background:#ffd76a;color:#4a2200;border:1.5px solid #a85500;font-family:var(--display);font-size:12.5px}
+.evo-row.done{background:#e3f5ef;color:#236c5e;border:1px solid #65bfae}
+.lv-loadout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;background:var(--paper-2);border:2px solid var(--ink);border-radius:12px;padding:6px 10px}
+.lv-loadout .lg{display:flex;align-items:center;gap:4px}
+.lv-loadout .lg>span{font-family:var(--display);font-size:11px;color:var(--muted);margin-right:2px}
+.lv-loadout .slots{display:flex;gap:3px}
+.lv-loadout .slot{width:26px;height:26px}
+.lv-loadout .slot b{font-size:9px;right:-3px;bottom:-4px}
 .role{font-family:var(--display);font-size:11px;line-height:1.5;border:1.5px solid var(--ink);border-radius:7px;padding:0 6px;white-space:nowrap}
 .role.ally{background:#ffd0a8}.role.comp{background:var(--butter)}
 /* hideout */
@@ -264,7 +285,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
     <div class="panel title-panel">
       <canvas class="title-portrait" id="titlePortrait" width="344" height="120" aria-hidden="true"></canvas>
       <h1>길냥이 서바이벌</h1>
-      <p class="sub">길거리에서 30분을 버티고 대왕을 물리치세요.<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
+      <p class="sub">길거리에서 20분을 버티고 대왕을 물리치세요.<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
       <button class="btn primary" id="btnPlay" type="button">골목으로 나가기</button>
       <div class="menugrid">
         <button class="btn" id="btnHideout" type="button">아지트</button>
@@ -316,7 +337,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
         <label>고양이<select id="devCat"></select></label>
         <label>기술<select id="devSkill"></select></label>
         <label>보스<select id="devBoss"></select></label>
-        <label>보스 단계<select id="devPhase"><option value="1">1차 · 10분 ×1</option><option value="2">2차 · 20분 ×2.6</option><option value="3">최종 · 30분 ×5</option></select></label>
+        <label>보스 단계<select id="devPhase"><option value="1">1차 · 7분 ×1</option><option value="2">2차 · 14분 ×2.2</option><option value="3">최종 · 20분 ×4.0</option></select></label>
       </div>
       <div class="row">
         <button class="btn small" id="devGod" type="button">무적</button>
@@ -426,6 +447,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
   <div class="overlay" id="ovLevel" hidden>
     <div class="panel">
       <h2 id="lvTitle">레벨 업!</h2>
+      <div class="lv-loadout" id="lvLoadout" aria-label="현재 보유 장비"></div>
       <div class="choices" id="choices"></div>
       <div class="row">
         <button class="btn small" id="btnReroll" type="button">다시 뽑기</button>
@@ -477,15 +499,15 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 <img id="cheeseSheet" hidden alt="" src="assets/cheese-sprites.webp">
 <img id="motionSheet" fetchpriority="low" decoding="async" hidden alt="" src="assets/motion-sprites.webp">
 <img id="catSheet" hidden alt="" src="assets/cat-sprites.webp?v=painted16">
-<script src="js/data.js?v=3f63b02eeb"></script>
+<script src="js/data.js?v=44ca2f6813"></script>
 <script src="js/art.js?v=3fc173b265"></script>
 <script src="js/art2.js?v=931ad3e97f"></script>
 <script src="js/room.js?v=7828dbde9b"></script>
-<script src="js/content2.js?v=dfc0ef70a1"></script>
+<script src="js/content2.js?v=327aa1fe26"></script>
 <script src="js/content2-art.js?v=2b53516475"></script>
 <script src="js/storybook-world.js?v=c3aeee93f5"></script>
 <script src="js/maps.js?v=1095bd2318"></script>
 <script src="js/storybook-vfx.js?v=9ae4d88950"></script>
-<script src="js/game.js?v=f7876be849"></script>
+<script src="js/game.js?v=aebfca75aa"></script>
 </body>
 </html>
