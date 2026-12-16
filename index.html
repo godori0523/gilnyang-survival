@@ -231,6 +231,12 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 
 .list{display:flex;flex-direction:column;gap:8px}
 .scroll{max-height:min(52vh,460px);overflow-y:auto;padding-right:4px}
+#ovPause,#ovLevel,#ovBox,#ovEnd{z-index:3}
+#ovPause .panel{max-height:calc(100dvh - 44px);overflow:auto}
+#buildList{min-height:120px}
+.streetGuide{background:var(--paper-2);padding:10px 12px;border-radius:12px;word-break:keep-all}
+.streetGuide .ds,.streetGuide .ev{font-size:13px;line-height:1.45;margin-top:4px}
+.streetGuide .ev{color:#176357;font-weight:bold}
 .item{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center}
 .item canvas{width:40px;height:40px;border:2px solid var(--ink);border-radius:10px;background:var(--paper-2)}
 .item .ds{font-size:13px;color:var(--muted);line-height:1.35}
@@ -471,6 +477,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <h2>잠깐 쉬는 중</h2>
       <div class="statgrid" id="statGrid"></div>
       <div class="list scroll" id="buildList"></div>
+      <button class="btn small" id="btnLimit" type="button">자동 한계 돌파 켜짐</button>
       <button class="btn primary" id="btnResume" type="button">계속하기</button>
       <div class="row">
         <button class="btn" id="btnMute2" type="button">소리 켜짐</button>
@@ -484,6 +491,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <h2 id="endTitle">골목은 험하다</h2>
       <p class="sub" id="endSub"></p>
       <div class="facts" id="endFacts"></div>
+      <p class="sub" id="streetFacts"></p>
       <div class="list" id="endAch"></div>
       <div class="list" id="endCats"></div>
       <p class="sub" id="endHome"></p>
@@ -508,6 +516,6 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 <script src="js/storybook-world.js?v=c3aeee93f5"></script>
 <script src="js/maps.js?v=1095bd2318"></script>
 <script src="js/storybook-vfx.js?v=9ae4d88950"></script>
-<script src="js/game.js?v=aebfca75aa"></script>
+<script src="js/game.js?v=061bfaca0c"></script>
 </body>
 </html>
