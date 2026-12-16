@@ -119,7 +119,7 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-17-street', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-17-district', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
@@ -265,8 +265,8 @@ function newRun() {
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, waveSpawns: 0, wave: [], waveMin: -1, hi: 0,
     nextElite: 95 - tier * 4, nextSwarm: 55 - tier * 2, nextDash: 115 - tier * 5, nextPack: 75 - tier * 2, nextProp: 6, nextBoss: 420, nextHorde: 150, hordeUntil: 0, bossN: 0, boss: null,
     shake: 0, nums: 0, freeze: 0, achT: 1, newAchs: [], parts: [], hitstop: 0, vig: 0, flashFx: null, fxBudget: 0, trailT: 0,
-    street: { team:{}, rushAt:0, careAt:0, familyAt:0, ready:0, fast:0, trailAt:0, next:72, bag:[], event:null,
-      stats:{teamMax:0, dashes:0, events:0, completed:0, auto:0} },
+    street: { places:[], nextMeal:Infinity, shieldReady:0, team:{}, rushAt:0, careAt:0, familyAt:0, ready:0, fast:0, trailAt:0, next:72, bag:[], event:null,
+      stats:{places:0, branches:[], teamMax:0, dashes:0, events:0, completed:0, auto:0} },
     squad: [], rescues: [], escortOffered: false, rescued: [], trail: [], nextRescue: 20, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
     sk: { id: save.skill, cd: 0, max: 1 } };
   G.rescueSpd = hasF('plant') ? 1.3 : 1; G.compMul = hasF('toy') ? 1.4 : 1;
@@ -286,7 +286,7 @@ function computeW(w) {
   const D = WEAPONS[w.id], p = G.p, s = Object.assign({ dmg: 0, cd: 0, amount: 0, area: 1, speed: 1, dur: 1, pierce: 0 }, D.base);
   let cdm = 1;
   for (let i = 0; i < w.lv - 1; i++) { const u = D.ups[i]; for (const k in u) { if (k === 'cd') cdm += u[k]; else s[k] = (s[k] || 0) + u[k]; } }
-  s.cd *= cdm; if (w.evo) Object.assign(s, D.evo.set);
+  s.cd *= cdm; if (w.evo) Object.assign(s, evolved(w).set);
   s.dmg *= ((w.evo ? GN.BALE : GN.BAL)[w.id] || 1) * (1 + (w.lbDmg || 0));
   s.area *= p.area * (1 + (w.lbArea || 0)); s.speed *= p.pspeed; s.dur *= p.dur; s.cd *= p.cdMul * Math.max(0.55, 1 - (w.lbCd || 0)); if (!D.noAmount) s.amount += p.amount;
   w.S = s;
@@ -321,7 +321,9 @@ function recalc() {
   G.revTotal = plv('ninelives') + s('revival');
   for (const w of p.weapons) computeW(w);
 }
-const wname = w => w.evo ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name;
+const evolved = w => w.alt ? GN.BRANCHES[w.id] : WEAPONS[w.id].evo;
+const evoNames = id => WEAPONS[id].evo.name+(GN.BRANCHES[id]?' / '+GN.BRANCHES[id].name:'');
+const wname = w => w.evo ? evolved(w).name : WEAPONS[w.id].name;
 
 /* ───────── spatial grid ───────── */
 const CELL = 56; let grid = new Map();
@@ -421,6 +423,7 @@ function spawn(type, o = {}) {
     hp: T.hp * hm * (elite ? 7 + m * 0.45 : 1), spd: T.spd * (elite ? 0.9 : 1) * rand(0.92, 1.08) * pace,
     dmg: T.dmg * (elite ? 1.35 : 1) * (1 + Math.min(m, 30) / 20 * 0.45), r: T.r * sc, xp: T.xp * (elite ? 10 : 1), elite, sc, flash: 0, hitT: 0, kx: 0, ky: 0, slow: 0, stun: 0,
     yarnT: 0, boneT: 0, ballT: 0, petT: 0, seed: Math.random(), dead: false, face: 1, heavy: elite || fixed, fixed, vx: 0, vy: 0, life: 0, mode: 'chase', mt: 4, ms: 0, final: false };
+  if (T.boss) { e.phase=Math.min(3,G.bossN||1); if (e.phase>=2) e.mt=1.2; }
   e.maxHp = e.hp; G.enemies.push(e); return e;
 }
 function banner(text) { const b = $('#banner'); b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
@@ -547,6 +550,9 @@ function hurtPlayer(d, src) {
   if (G.dev) { G.dev.hits++; G.dev.taken += Math.max(1, d - p.armor); if (G.dev.god) { p.inv = 0.55; G.vig = 0.6; return; } }
   if (p.dodge && Math.random() < p.dodge) { p.inv = 0.25; addNum(p.x, p.y - 22, '피함'); return; }
   if (p.shieldCd && G.shieldT <= 0) { G.shieldT = p.shieldCd; p.inv = 0.5; G.fx.push({ type: 'ring', x: p.x, y: p.y, r: 34, t: 0, life: 0.35, col: '#9fd0ff' }); sfx('box'); return; }
+  if (G.street.places[1]?.owned && G.t>=G.street.shieldReady) {
+    G.street.shieldReady=G.t+55; p.inv=0.55; addNum(p.x,p.y-24,'상자 방어!'); sfx('box'); return;
+  }
   if (p.thorns) forNear(p.x, p.y, 80, e => { if (!e.T.prop && Math.hypot(e.x - p.x, e.y - p.y) < 80 + e.r) hurt(e, 8 * p.thorns * (1 + G.level * 0.03), 'thorns'); });
   p.hp -= Math.max(1, d - p.armor); G.log.hurt += Math.max(1, d - p.armor); G.log.hits++; p.inv = 0.55; G.shake = 9; sfx('hurt'); padRumble(140, 0.55); G.vig = 1; hitStop(0.035);
   if (G.squad.length && G.t - G.lastScare > 12 && Math.random() < (G.street.team.guard ? 0.25 : 0.5)) scareOne();
@@ -584,6 +590,13 @@ function strike(x, y, S, chain, from) {
 const FIRE = {
   claw(w, S) {   // 냥, 냥, 펀치! two swipes with alternating paws, then a straight punch that reaches further and hits harder
     const p = G.p, range = 80 * S.area, face = Math.atan2(p.fy, p.fx);
+    if (w.alt) {
+      const target=nearest(p.x,p.y,range*1.55), a=target?Math.atan2(target.y-p.y,target.x-p.x):face;
+      slash(a,range*1.55,S.dmg,false,'claw',0.95,310,false);
+      w.swingAt=G.t; w.swingPose=3;
+      G.fx.push({type:'paw',ang:a,r:range*1.55,side:1,punch:true,t:0,life:0.32});
+      return;
+    }
     const n = Math.max(1, S.amount), full = S.full || n >= 5;
     w.combo = (w.combo || 0) + 1; const punch = !full && w.combo % 3 === 0, side = w.combo % 2 ? 1 : -1;
     w.swingAt = G.t;
@@ -607,6 +620,15 @@ const FIRE = {
   },
   tuna(w, S) {
     const p = G.p, vr = viewR() * 0.8;
+    if (w.alt) {
+      const target=nearest(p.x,p.y,vr), base=target?Math.atan2(target.y-p.y,target.x-p.x):Math.atan2(p.fy,p.fx);
+      for (let i=0;i<S.amount;i++) {
+        const a=base+(i-(S.amount-1)/2)*0.26;
+        G.shots.push({kind:'hair',ico:'tuna',x:p.x,y:p.y,vx:Math.cos(a)*450*S.speed,vy:Math.sin(a)*450*S.speed,
+          r:9*Math.sqrt(S.area),dmg:S.dmg,pierce:16,life:1.35,hit:[],dead:false});
+      }
+      return;
+    }
     for (let i = 0; i < S.amount; i++) {
       const tg = randTarget(vr);
       G.fx.push({ type: 'can', ico: w.evo ? 'goldtuna' : 'tuna', x: tg ? tg.x : p.x + rand(-160, 160), y: tg ? tg.y : p.y + rand(-160, 160), t: -i * 0.1, life: 0.5, r: 55 * S.area, dmg: S.dmg, coin: S.coin });
@@ -615,6 +637,14 @@ const FIRE = {
   purr(w, S) {
     const p = G.p, R = auraR(S); let any = false;
     forNear(p.x, p.y, R, e => { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < R + e.r) { any = true; hurt(e, S.dmg, 'purr', dx / d * 30, dy / d * 30); } });
+    if (w.alt && any && G.t>=(w.hissAt||0)) {
+      w.hissAt=G.t+2.4;
+      forNear(p.x,p.y,R,e=>{
+        const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy)||1;
+        if (!e.heavy && d<R+e.r) { e.stun=0.38; e.kx+=dx/d*390; e.ky+=dy/d*390; }
+      });
+      G.fx.push({type:'ring',x:p.x,y:p.y,r:R,t:0,life:0.4,col:COL.salmon});
+    }
     if (any && S.heal) p.hp = Math.min(p.maxHp, p.hp + S.heal);
   },
   spill(w, S) {
@@ -663,11 +693,12 @@ const FIRE = {
 };
 const beamL = S => 170 * S.area;
 const beamA = (w, S, i) => w.ang + i / S.amount * TAU;
-const orbitR = S => 74 * S.area;
+const orbitR = (S,w) => S.area*(w.alt ? 70+32*Math.sin(w.ang*1.6) : 74);
 const auraR = S => 62 * S.area;
 const TICK = {
   yarn(w, S, dt) {
-    const p = G.p, R = orbitR(S), br = 10 * Math.sqrt(S.area); w.ang += 3 * S.speed * dt;
+    w.ang += 3*S.speed*dt;
+    const p=G.p, R=orbitR(S,w), br=(w.alt?30:10)*Math.sqrt(S.area);
     for (let i = 0; i < S.amount; i++) {
       const a = w.ang + i / S.amount * TAU, bx = p.x + Math.cos(a) * R, by = p.y + Math.sin(a) * R;
       forNear(bx, by, br, e => { if (e.yarnT > G.t) return; const dx = e.x - bx, dy = e.y - by; if (dx * dx + dy * dy < (br + e.r) ** 2) { e.yarnT = G.t + 0.45; const ex = e.x - p.x, ey = e.y - p.y, d = Math.hypot(ex, ey) || 1; hurt(e, S.dmg, 'yarn', ex / d * 110, ey / d * 110); } });
@@ -962,10 +993,70 @@ function streetTarget(radius) {
   }
   return q;
 }
+function placeUpdate(dt) {
+  const p=G.p, s=G.street;
+  for (const [i,def] of GN.PLACES.entries()) {
+    if (G.t < def.at) break;
+    let q=s.places[i];
+    if (q && q.owned) continue;
+    if (!q && (G.boss && !G.boss.dead)) continue;
+    if (!q || Math.hypot(q.x-p.x,q.y-p.y)>1700) {
+      let point;
+      for (let attempt=0;attempt<12;attempt++) {
+        const candidate=streetTarget(385);
+        if (!s.places.some(other=>other && Math.hypot(other.x-candidate.x,other.y-candidate.y)<180)) {
+          point=candidate; break;
+        }
+      }
+      if (!point) continue;
+      if (!q) banner(def.name+' · 4초 버티기');
+      q=s.places[i]={...point,progress:0,owned:false};
+    }
+    const near=Math.hypot(q.x-p.x,q.y-p.y)<=86;
+    q.progress=clamp(q.progress+(near ? dt : -dt*0.5),0,4);
+    if (q.progress<4) continue;
+    q.owned=true; s.stats.places++; sfx('win');
+    banner(def.name+' 확보!'); toast(def.effect);
+    if (i===0) s.nextMeal=G.t+30;
+    if (i===2) G.rescueSpd*=1.4;
+  }
+  if (G.t>=s.nextMeal) {
+    p.hp=Math.min(p.maxHp,p.hp+p.maxHp*0.04); s.nextMeal=G.t+30;
+    glow(p.x,p.y,40,COL.mint,0.4,0.6);
+  }
+}
+function drawPlaces(c,cx,cy) {
+  const s=G.street;
+  for (const [i,q] of s.places.entries()) {
+    if (!q) continue;
+    const def=GN.PLACES[i], dx=(q.x-cx)*ZOOM, dy=(q.y-cy)*ZOOM;
+    const edge=Math.min(1,(W/2-30)/(Math.abs(dx)||1),Math.max(10,H/2-(dy<0?145:96))/(Math.abs(dy)||1));
+    if (edge<1 && q.owned) continue;
+    c.save(); c.translate(W/2+dx*edge,H/2+dy*edge);
+    const color=q.owned?'#77d8a1':'#a2d9ff';
+    c.fillStyle=color; c.strokeStyle=INK; c.lineWidth=2;
+    if (edge<1) {
+      c.save(); c.rotate(Math.atan2(dy,dx)); c.beginPath(); c.moveTo(25,0); c.lineTo(10,-10); c.lineTo(10,10); c.closePath(); c.fill(); c.stroke(); c.restore();
+    } else {
+      const r=86*ZOOM;
+      c.beginPath(); c.arc(0,0,r,0,TAU); c.fillStyle=color+'22'; c.fill();
+      c.strokeStyle=color; c.stroke(); c.lineWidth=5; c.strokeStyle='#ffda79';
+      c.beginPath(); c.arc(0,0,r,-Math.PI/2,-Math.PI/2+TAU*q.progress/4); c.stroke();
+      c.font='14px Jua,sans-serif'; c.textAlign='center'; c.lineWidth=4; c.strokeStyle=INK; c.fillStyle='#fff8df';
+      const label=def.name+(q.owned?' ✓':q.progress?' '+Math.floor(25*q.progress)+'%':' · 4초');
+      c.strokeText(label,0,-r-7); c.fillText(label,0,-r-7);
+      c.translate(0,-r+16);
+    }
+    c.beginPath(); c.arc(0,0,15,0,TAU); c.lineWidth=2; c.strokeStyle=INK; c.fillStyle=color; c.fill(); c.stroke();
+    drawIco(c,def.ico,0,0,24); c.restore();
+  }
+}
+
 function streetUpdate(dt) {
   const s = G.street, p = G.p;
   if (G.dev || G.endT >= 0) return;
-  teamTick();
+  placeUpdate(dt); teamTick();
+  if (G.endT >= 0) return;
   if (!REDUCED && G.t < s.fast && s.walking && G.t >= s.trailAt) {
     s.trailAt = G.t + 0.055;
     part({k:'glow',x:p.x,y:p.y,r:14,col:COL.mint,life:0.24,a:0.55});
@@ -1023,6 +1114,7 @@ function drawStreet(c,cx,cy) {
   const label = e.info.goal+n+' · '+Math.ceil(e.until-G.t)+'초';
   c.font='14px Jua,sans-serif'; c.textAlign='center'; c.textBaseline='middle';
   const w = c.measureText(label).width+24;
+  if (G.boss && !G.boss.dead) c.translate(0,-62);
   c.fillStyle='#39251fee'; c.beginPath(); if (c.roundRect) c.roundRect(W/2-w/2,H-44,w,28,14); else c.rect(W/2-w/2,H-44,w,28); c.fill();
   c.fillStyle='#ffe494'; c.fillText(label,W/2,H-30); c.restore();
 }
@@ -1110,7 +1202,7 @@ function rescuesUpdate(dt) {
   }
   G.rescues = G.rescues.filter(r => !r.dead);
 }
-const allyDmg = (m, base) => base * (1 + G.level * 0.035) * (1 + 0.5 * (m.stars - 1)) * (m.companion ? G.compMul : 1) * G.p.squadMul * (G.street.team.shot ? 1.35 : 1) * (G.squadBuff > 0 ? 1.5 : 1);
+const allyDmg = (m, base) => base * (1 + G.level * 0.035) * (1 + 0.5 * (m.stars - 1)) * (m.companion ? G.compMul : 1) * G.p.squadMul * (G.street.places[2]?.owned ? 1.2 : 1) * (G.street.team.shot ? 1.35 : 1) * (G.squadBuff > 0 ? 1.5 : 1);
 function allyNear(m, R) { let best = null, bd = R * R; forNear(m.x, m.y, R, e => { if (e.T.prop) return; const d = (e.x - m.x) ** 2 + (e.y - m.y) ** 2; if (d < bd) { bd = d; best = e; } }); return best; }
 function allyAct(m, dt) {
   const A = ALLY[m.breed], p = G.p; m.t -= dt;
@@ -1276,12 +1368,42 @@ function drawSkillIcon() { const cv2 = $('#skillIco'), c = cv2.getContext('2d');
 /* ───────── enemies ───────── */
 let shooter = null;   // the boss firing right now, so a bullet that kills the cat is credited to it
 function bullet(x, y, a, sp, dmg) { G.ebul.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 7, dmg, life: 6, dead: false, src: shooter ? 'shot:' + shooter : 'bullet' }); }
+// Alternate a signature attack and the regular moves. Phase 3 retargets once.
+function bossSpecial(e,dt) {
+  if (!(e.phase>=2)) return false;
+  const p=G.p;
+  if (e.mode==='rest') {
+    e.mt-=dt;
+    if (e.mt<=0) { e.mode='chase'; e.mt=2.6; }
+    return true;
+  }
+  if (e.mode==='chase' && !e.normalNext && e.mt<=dt) {
+    e.mode='signature'; e.warning=GN.PATTERNS.warning(e,p,false); e.missed=true; sfx('warn');
+  }
+  if (!e.warning) return false;
+  const w=e.warning; w.left-=dt;
+  if (w.left>0) return true;
+  if (w.areas.some(a=>GN.PATTERNS.inside(a,p)) && !p.jump && !(p.hide>0)) {
+    hurtPlayer(e.dmg*0.68,e.type); e.missed=false;
+  }
+  for (const a of w.areas) sparks(a.x,a.y,8,COL.salmon,0,Math.PI,180);
+  sfx('boom');
+  if (e.phase>=3 && !w.second) {
+    e.warning=GN.PATTERNS.warning(e,p,true); sfx('warn');
+  } else {
+    e.warning=null; e.normalNext=true;
+    e.mode=e.missed?'rest':'chase'; e.mt=e.missed?1.7:2.6;
+  }
+  return true;
+}
+
 function bossUpdate(e, dt, dx, dy, d) {
+  if (bossSpecial(e,dt)) return;
   shooter = e.type;
   const p = G.p, T = e.T; e.mt -= dt;
   switch (e.mode) {
     case 'chase': e.x += dx * e.spd * dt; e.y += dy * e.spd * dt;
-      if (e.mt <= 0) { e.near = e.spent = false; e.mode = pick(T.abil); e.ms = 0; e.mt = { suck: 2.6, charge: 1.5, ring: 1.2, aimed: 1.5, summon: 0.6 }[e.mode]; if (e.mode === 'charge') { e.vx = dx; e.vy = dy; } sfx('warn'); }
+      if (e.mt <= 0) { e.normalNext=false; e.near = e.spent = false; e.mode = pick(T.abil); e.ms = 0; e.mt = { suck: 2.6, charge: 1.5, ring: 1.2, aimed: 1.5, summon: 0.6 }[e.mode]; if (e.mode === 'charge') { e.vx = dx; e.vy = dy; } sfx('warn'); }
       return;
     case 'suck': if (d < 560 && d > 30 && !p.jump && !(p.hide > 0)) { p.x -= dx * 105 * dt; p.y -= dy * 105 * dt; } break;
     case 'charge': if (e.mt < 0.8) { e.x += e.vx * 430 * dt; e.y += e.vy * 430 * dt; } else { e.vx = dx; e.vy = dy; } break;
@@ -1351,6 +1473,7 @@ function picksUpdate(dt) {
   const p = G.p;
   for (const k of G.picks) {
     const dx = p.x - k.x, dy = p.y - k.y, d = Math.hypot(dx, dy) || 1;
+    if (k.type==='box' && state==='box') continue;
     if (d < 17) { k.dead = true; collect(k); continue; }
     if (!k.pull && d < ((k.type === 'xp' || k.type === 'coin' || k.type === 'bag') ? p.magnet * (G.street.team.mix ? 1.25 : 1) : 44)) { k.pull = true; k.sp = -150; }
     if (k.pull) { k.sp = Math.min(k.sp + 1100 * dt, 680); k.x += dx / d * k.sp * dt; k.y += dy / d * k.sp * dt; }
@@ -1654,6 +1777,9 @@ function render(now) {
   { const js = p.jump ? 1 - Math.sin(Math.PI * p.jump.t / p.jump.dur) * 0.45 : 1; c.beginPath(); c.ellipse(p.x, p.y + 13, 13 * js, 4.5 * js, 0, 0, TAU); c.fill(); }
   for (const m of G.squad) { c.beginPath(); c.ellipse(m.x, m.y + 9.5, 9.5, 3.4, 0, 0, TAU); c.fill(); }
 
+  if (G.street.places[1]?.owned && G.t>=G.street.shieldReady) {
+    c.save(); c.beginPath(); c.arc(p.x,p.y,25,0,TAU); c.strokeStyle='#92dcff'; c.lineWidth=2; c.stroke(); c.restore();
+  }
   if (G.frenzy > 0) { c.globalAlpha = 0.5 + 0.3 * Math.sin(gt * 14); c.strokeStyle = '#7fdc6a'; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, 26, 0, TAU); c.stroke(); c.globalAlpha = 1; }
   for (const w of p.weapons) {
     const S = w.S;
@@ -1709,7 +1835,8 @@ function render(now) {
   for (const w of p.weapons) {
     const S = w.S;
     const K = WEAPONS[w.id].kind || w.id;
-    if (K === 'yarn') { const R = orbitR(S), sz = 36 * Math.sqrt(S.area); for (let i = 0; i < S.amount; i++) { const a = w.ang + i / S.amount * TAU; drawIco(c, w.id, p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, sz, a * 2); } }
+    if (K === 'yarn') { const R=orbitR(S,w), sz=(w.alt?72:36)*Math.sqrt(S.area);
+      c.save(); if (w.alt) c.globalAlpha=0.72; for (let i = 0; i < S.amount; i++) { const a = w.ang + i / S.amount * TAU; drawIco(c, w.id, p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, sz, a * 2); } c.restore(); }
     else if (K === 'kitten') for (const k of w.pets) { c.save(); c.translate(k.x, k.y); c.scale(k.face, 1); c.drawImage(icoSprite(w.id), -13, -13, 26, 26); c.restore(); }
   }
   drawParts(c, inView);
@@ -1746,11 +1873,17 @@ function render(now) {
   }
   if (G.vig > 0 && !REDUCED) { const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72); g.addColorStop(0, 'rgba(255,60,80,0)'); g.addColorStop(1, `rgba(255,60,80,${0.5 * G.vig})`); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   if (G.flashFx) { c.globalAlpha = clamp(G.flashFx.a, 0, 1); c.fillStyle = G.flashFx.col; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+  for (const e of G.enemies) if (e.warning && !e.dead) {
+    c.save(); c.translate(W/2-camx*ZOOM,H/2-camy*ZOOM); c.scale(ZOOM,ZOOM);
+    GN.PATTERNS.draw(c,e.warning); c.restore();
+  }
   drawRescueArrows(c, camx, camy, gt);
   drawBossChests(c, camx, camy, gt);
+  drawPlaces(c,camx,camy);
   drawStreet(c,camx,camy);
   if (G.boss && !G.boss.dead) {
-    const bw = Math.min(420, W - 32), bx = (W - bw) / 2, by = H - 46, nm = G.boss.T.name;
+    const bw = Math.min(420, W - 32), bx = (W - bw) / 2, by = H - 46, nm = G.boss.phase+'단계 '+G.boss.T.name+
+      (G.boss.warning ? ' · '+G.boss.warning.name+(G.boss.warning.second?' 연속!':' 피하기') : G.boss.mode==='rest'?' · 빈틈!':'');
     c.fillStyle = INK; c.fillRect(bx - 3, by - 3, bw + 6, 20); c.fillStyle = '#fff'; c.fillRect(bx, by, bw, 14);
     c.fillStyle = '#ff6b6b'; c.fillRect(bx, by, bw * clamp(G.boss.hp / G.boss.maxHp, 0, 1), 14);
     c.font = '15px Jua, sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(nm, W / 2, by - 8); c.fillStyle = '#fff'; c.fillText(nm, W / 2, by - 8);
@@ -1786,7 +1919,7 @@ function fillSlots(box, items, max, cls, size = 24) {
     const pairW = !isW ? passiveFor(it.id) : null;
     const paired = !isW && pairW && G.p.weapons.some(w => w.id === pairW && !w.evo);
     const d = el('div', 'slot ' + cls + (it.evo ? ' evo' : '') + (ready ? ' evo-ready' : '') + (paired ? ' paired' : ''));
-    d.appendChild(mkIcon(it.id === 'tuna' && it.evo ? 'goldtuna' : it.id, size));
+    d.appendChild(mkIcon(it.id === 'tuna' && it.evo && !it.alt ? 'goldtuna' : it.id, size));
     const lbl = it.evo ? (it.lb ? '★+' + it.lb : '★') : ready ? '8!' : (it.lb ? '8+' + it.lb : it.lv);
     d.appendChild(el('b', '', lbl));
     if (isW) d.title = wname(it) + (ready ? ' (상자에서 진화 가능!)' : '');
@@ -1976,7 +2109,7 @@ function refreshBook() {
   for (const k of ['w', 'p', 'e']) $('#tab' + k.toUpperCase()).classList.toggle('sel', bookTab === k);
   const box = $('#bookList'); box.textContent = '';
   const row = (ic, name, desc, extra, locked, role) => { const r = el('div', 'item' + (locked ? ' lockrow' : '')); r.appendChild(ic); const m = el('div'); m.appendChild(nameEl(name, role)); m.appendChild(el('div', 'ds', desc)); if (extra) m.appendChild(el('div', 'ev', extra)); r.appendChild(m); box.appendChild(r); };
-  if (bookTab === 'w') for (const id of Object.keys(WEAPONS)) { const D = WEAPONS[id], ok = unlocked('w', id); row(mkIcon(id, 40), D.name, ok ? D.desc : '조건: ' + LOCK.w[id].desc, `진화: ${PASSIVES[D.evo.needs].name} → ${D.evo.name}` + (save.stats.evolved[id] ? ' (달성)' : ''), !ok, D.role); }
+  if (bookTab === 'w') for (const id of Object.keys(WEAPONS)) { const D = WEAPONS[id], ok = unlocked('w', id); row(mkIcon(id, 40), D.name, ok ? D.desc : '조건: ' + LOCK.w[id].desc, `진화: ${PASSIVES[D.evo.needs].name} → ${evoNames(id)}` + (save.stats.evolved[id] ? ' (달성)' : ''), !ok, D.role); }
   else if (bookTab === 'p') for (const id of Object.keys(PASSIVES)) { const D = PASSIVES[id], ok = unlocked('p', id), use = Object.keys(WEAPONS).find(k => WEAPONS[k].evo.needs === id); row(mkIcon(id, 40), D.name, ok ? `${D.desc} (최대 Lv ${D.max})` : '조건: ' + LOCK.p[id].desc, use ? `${WEAPONS[use].name} 진화 재료` : '', !ok, D.role); }
   else for (const sid of Object.keys(STAGES)) { const S = STAGES[sid]; box.appendChild(el('div', 'grouphead', S.name)); for (const t of [...S.roster, S.dasher, S.boss]) { const T = ENEMIES[t]; row(mkEnemy(t, 40), T.name, T.boss ? '7분·14분·20분에 나타나는 보스' : T.dash ? '화면을 가로질러 돌진한다' : `체력 ${T.hp} · 속도 ${T.spd}`, '', false); } }
 }
@@ -2030,18 +2163,18 @@ function evoMeta(ch) {
   if (ch.kind === 'w') {
     const w = p.weapons.find(x => x.id === ch.id), D = WEAPONS[ch.id], pid = D.evo.needs, P = PASSIVES[pid], hasP = plv(pid) > 0;
     const nextLv = w ? w.lv + 1 : 1;
-    if (hasP && nextLv >= WMAX) return { state: 'ready', icon: pid, text: `Lv ${WMAX} 달성! 다음 상자에서 「${D.evo.name}」 진화!` };
-    if (hasP) return { state: 'match', icon: pid, text: `${P.name} 보유 중! Lv ${WMAX} 달성 시 「${D.evo.name}」 진화` };
-    return { state: 'miss', icon: pid, text: `진화 재료: ${P.name} (미보유) → ${D.evo.name}` };
+    if (hasP && nextLv >= WMAX) return { state: 'ready', icon: pid, text: `Lv ${WMAX} 달성! 다음 상자에서 「${evoNames(ch.id)}」 진화!` };
+    if (hasP) return { state: 'match', icon: pid, text: `${P.name} 보유 중! Lv ${WMAX} 달성 시 「${evoNames(ch.id)}」 진화` };
+    return { state: 'miss', icon: pid, text: `진화 재료: ${P.name} (미보유) → ${evoNames(ch.id)}` };
   }
   if (ch.kind === 'p') {
     const wid = passiveFor(ch.id); if (!wid) return null;
     const W = WEAPONS[wid], w = p.weapons.find(x => x.id === wid), s = p.passives.find(x => x.id === ch.id);
-    if (w && w.evo) return { state: 'done', icon: wid === 'tuna' ? 'goldtuna' : wid, text: `「${W.evo.name}」 진화 완료` };
-    if (w && w.lv >= WMAX && !s) return { state: 'ready', icon: wid, text: `지금 선택하면 「${W.evo.name}」 진화 조건 달성! (상자에서 진화)` };
-    if (w && !s) return { state: 'match', icon: wid, text: `보유 중 ${W.name}(Lv ${w.lv}) 진화 재료! → 「${W.evo.name}」` };
+    if (w && w.evo) return { state: 'done', icon: wid === 'tuna' && !w.alt ? 'goldtuna' : wid, text: `「${wname(w)}」 진화 완료` };
+    if (w && w.lv >= WMAX && !s) return { state: 'ready', icon: wid, text: `지금 선택하면 「${evoNames(wid)}」 진화 조건 달성! (상자에서 진화)` };
+    if (w && !s) return { state: 'match', icon: wid, text: `보유 중 ${W.name}(Lv ${w.lv}) 진화 재료! → 「${evoNames(wid)}」` };
     if (w && s) return { state: 'match', icon: wid, text: `보유 중 ${W.name}(Lv ${w.lv}) 진화 짝 · 재료 확보됨` };
-    return { state: 'miss', icon: wid, text: `진화 짝: ${W.name} (미보유) → ${W.evo.name}` };
+    return { state: 'miss', icon: wid, text: `진화 짝: ${W.name} (미보유) → ${evoNames(wid)}` };
   }
   return null;
 }
@@ -2063,7 +2196,7 @@ function choiceInfo(ch) {
   }
   if (ch.kind === 'limit') {
     const w = p.weapons.find(x => x.id === ch.id), M = LB_MODES.find(m => m.id === ch.mode) || LB_MODES[0];
-    const ic = ch.id === 'tuna' && w && w.evo ? 'goldtuna' : ch.id;
+    const ic = ch.id === 'tuna' && w && w.evo && !w.alt ? 'goldtuna' : ch.id;
     return { icon: ic, name: w ? wname(w) : WEAPONS[ch.id].name, role: 'atk', tag: `한계 돌파 +${(w ? w.lb : 0) + 1}`, tagCls: 'limit', cardCls: 'limit', desc: M.label, evo: null };
   }
   if (ch.kind === 'stat') {
@@ -2143,7 +2276,7 @@ function openBox() {
   const bl = 1 + 0.25 * shopLv('boxLuck'), r = Math.random(), n = r < 0.04 * p.luck * bl ? 5 : r < 0.26 * p.luck * bl ? 3 : 1;
   for (let i = 0; i < n; i++) {
     const evo = p.weapons.find(w => !w.evo && w.lv >= WMAX && plv(WEAPONS[w.id].evo.needs) > 0);
-    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ icon: evo.id === 'tuna' ? 'goldtuna' : evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
+    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ weapon:evo, icon: evo.id === 'tuna' ? 'goldtuna' : evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
     const ups = [...p.weapons.filter(w => !w.evo && w.lv < WMAX).map(w => ({ w })), ...p.passives.filter(s => s.lv < PASSIVES[s.id].max).map(s => ({ s }))];
     if (ups.length) { const u = pick(ups); if (u.w) { u.w.lv++; items.push({ icon: u.w.id, name: WEAPONS[u.w.id].name, desc: `Lv ${u.w.lv}로 강화` }); } else { u.s.lv++; items.push({ icon: u.s.id, name: PASSIVES[u.s.id].name, desc: `Lv ${u.s.lv}로 강화` }); } }
     else {
@@ -2151,17 +2284,34 @@ function openBox() {
       if (maxed.length) {
         const w = pick(maxed), M = pick(LB_MODES);
         w.lb = (w.lb || 0) + 1; M.apply(w);
-        items.push({ icon: w.id === 'tuna' && w.evo ? 'goldtuna' : w.id, name: `${wname(w)} +${w.lb}`, desc: `한계 돌파! ${M.label}`, evo: true });
+        items.push({ icon: w.id === 'tuna' && w.evo && !w.alt ? 'goldtuna' : w.id, name: `${wname(w)} +${w.lb}`, desc: `한계 돌파! ${M.label}`, evo: true });
       } else { p.hp = p.maxHp; items.push({ icon: 'churu', name: '츄르 잔치', desc: '체력을 모두 회복' }); break; }
     }
   }
   const bonus = Math.floor(rand(20, 50) * n); gainCoins(bonus);
   recalc(); renderSlots(); sfx('box'); checkAchs();
-  $('#boxTitle').textContent = items.some(x => x.evo) ? '무기 진화!' : n >= 5 ? '대박 상자!' : n >= 3 ? '묵직한 택배 상자!' : '택배 상자 발견!';
+  const branches=items.filter(it=>it.weapon && GN.BRANCHES[it.weapon.id]);
+  $('#btnBox').textContent=branches.length?'선택 확정':'좋아!';
+  $('#boxTitle').textContent = branches.length?'진화 방향 선택':items.some(x => x.evo) ? '무기 진화!' : n >= 5 ? '대박 상자!' : n >= 3 ? '묵직한 택배 상자!' : '택배 상자 발견!';
   const box = $('#boxItems'); box.textContent = '';
-  for (const it of items) { const rw = el('div', 'item' + (it.evo ? ' evorow' : '')); rw.appendChild(mkIcon(it.icon, 40)); const m = el('div'); m.appendChild(el('div', 'nm', it.name)); m.appendChild(el('div', 'ds', it.desc)); rw.appendChild(m); box.appendChild(rw); }
+  for (const it of items) {
+    if (branches.includes(it)) {
+      const w=it.weapon, group=el('div','branch');
+      group.appendChild(el('div','nm',WEAPONS[w.id].name));
+      const buttons=[WEAPONS[w.id].evo,GN.BRANCHES[w.id]].map((opt,i)=>{
+        const btn=el('button','btn'); btn.type='button'; btn.setAttribute('aria-pressed',String(i===0));
+        btn.appendChild(el('b','',opt.name)); btn.appendChild(el('span','',opt.desc));
+        btn.onclick=()=>{
+          if (state!=='box') return;
+          w.alt=!!i; buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+        };
+        group.appendChild(btn); return btn;
+      });
+      box.appendChild(group); continue;
+    }
+    const rw = el('div', 'item' + (it.evo ? ' evorow' : '')); rw.appendChild(mkIcon(it.icon, 40)); const m = el('div'); m.appendChild(el('div', 'nm', it.name)); m.appendChild(el('div', 'ds', it.desc)); rw.appendChild(m); box.appendChild(rw); }
   $('#boxText').textContent = `동전 +${num(bonus * p.greed * GN.COIN_MUL)}`;
-  show('#ovBox');
+  show('#ovBox'); box.scrollTop=0;
 }
 
 /* pause, end */
@@ -2176,15 +2326,15 @@ function buildRows(box) {
   for (const w of G.p.weapons) {
     const D = WEAPONS[w.id], pid = D.evo.needs, hasP = plv(pid) > 0;
     const sub = w.evo ? (w.lb ? `진화 완료 · 한계 돌파 +${w.lb}` : '진화 완료')
-      : evoReady(w) ? `★ 진화 준비 완료! 상자에서 「${D.evo.name}」`
+      : evoReady(w) ? `★ 진화 준비 완료! 상자에서 「${evoNames(w.id)}」`
       : hasP ? `진화 재료 ${PASSIVES[pid].name} 보유 중 (Lv ${WMAX} 시 진화)`
       : `진화 재료: ${PASSIVES[pid].name} (미보유)`;
     const lvText = w.evo ? (w.lb ? `★+${w.lb}` : '진화') : evoReady(w) ? '진화 대기' : `Lv ${w.lv}/${WMAX}`;
-    row(w.id === 'tuna' && w.evo ? 'goldtuna' : w.id, wname(w), w.evo ? D.evo.desc : D.desc, lvText, D.role, sub);
+    row(w.id === 'tuna' && w.evo && !w.alt ? 'goldtuna' : w.id, wname(w), w.evo ? evolved(w).desc : D.desc, lvText, D.role, sub);
   }
   for (const s of G.p.passives) {
     const wid = passiveFor(s.id), w = wid ? G.p.weapons.find(x => x.id === wid) : null;
-    const sub = !wid ? '' : w && w.evo ? `「${WEAPONS[wid].evo.name}」 진화 완료` : w ? `★ 보유 중 ${WEAPONS[wid].name}(Lv ${w.lv})의 진화 재료` : `${WEAPONS[wid].name} 진화 재료 (미보유)`;
+    const sub = !wid ? '' : w && w.evo ? `「${wname(w)}」 진화 완료` : w ? `★ 보유 중 ${WEAPONS[wid].name}(Lv ${w.lv})의 진화 재료` : `${WEAPONS[wid].name} 진화 재료 (미보유)`;
     row(s.id, PASSIVES[s.id].name, PASSIVES[s.id].desc, `Lv ${s.lv}/${PASSIVES[s.id].max}`, PASSIVES[s.id].role, sub);
   }
   for (const m of G.squad) { const r = el('div', 'item'); r.appendChild(mkCat(m.breed, 28)); const d = el('div'); d.appendChild(nameEl(m.name, 'ally')); d.appendChild(el('div', 'ds', `${CATS[m.breed].name} · ${allyRole(m.breed)} · ${ALLY[m.breed].desc}`)); r.appendChild(d); r.appendChild(el('span', 'num', m.stars > 1 ? '★'.repeat(m.stars) : '')); box.appendChild(r); }
@@ -2201,6 +2351,12 @@ function pause() {
   if (G.street.event) lines.appendChild(el('div','ev',G.street.event.info.name+' · '+G.street.event.info.reward));
   for (const [id,name,desc] of TEAMS) lines.appendChild(el('div',G.street.team[id] ? 'ev':'ds',(G.street.team[id] ? '★ ':'○ ')+name+' · '+desc));
   lines.appendChild(el('div','ds','일반 강화가 끝나면 제시된 첫 한계 돌파를 자동 선택해요. 이번 판 '+G.street.stats.auto+'회'));
+  lines.appendChild(el('div','nm','내 영역 '+G.street.stats.places+'/3 · 파란 원 안에서 4초'));
+  GN.PLACES.forEach((d,i)=> {
+    const owned=G.street.places[i]?.owned;
+    const wait=i===1 && owned && G.t<G.street.shieldReady ? ' ('+Math.ceil(G.street.shieldReady-G.t)+'초)' : '';
+    lines.appendChild(el('div',owned?'ev':'ds',(owned?'✓ ':fmtTime(d.at)+' ')+d.name+' · '+d.effect+wait));
+  });
   guide.appendChild(lines); list.prepend(guide); list.scrollTop = 0; limitLabel(); muteLabel(); show('#ovPause');
 }
 function resume() { state = 'play'; show(null); last = performance.now(); const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
@@ -2217,7 +2373,7 @@ function finish() {
   $('#endTitle').textContent = won ? `${G.stage.name}의 왕이 되었다!` : G.cleared ? '무한 모드 종료' : '골목은 험하다';
   $('#endSub').textContent = won ? `20분을 버티고 ${ENEMIES[G.stage.boss].name}을 물리쳤습니다. 클리어 보너스 동전 200개를 받았습니다.` : `${G.stage.name}에서 ${fmtTime(G.t)}까지 버텼습니다. 모은 동전으로 단련하고 다시 도전하세요.`;
   const st = G.street.stats;
-  $('#streetFacts').textContent = `최대 시너지 ${st.teamMax}종 · 우다다 ${st.dashes}회 · 사건 ${st.completed}/${st.events} · 자동 강화 ${st.auto}회`;
+  $('#streetFacts').textContent = `영역 ${st.places}/3 · 최대 시너지 ${st.teamMax}종 · 우다다 ${st.dashes}회 · 사건 ${st.completed}/${st.events} · 자동 강화 ${st.auto}회`;
   const facts = $('#endFacts'); facts.textContent = '';
   for (const [v, l] of [[fmtTime(G.t), '버틴 시간'], [num(G.kills), '처치'], [G.level, '레벨'], ['+' + num(gain), '동전']]) { const d = el('div'); d.appendChild(el('b', '', v)); d.appendChild(el('span', '', l)); facts.appendChild(d); }
   const ea = $('#endAch'); ea.textContent = '';
@@ -2489,7 +2645,11 @@ on('#btnQuit', () => { G.won = false; G.quit = true; finish(); });
 on('#btnReroll', () => { if (G.rerolls <= 0 || state !== 'levelup') return; logPick('reroll'); G.rerolls--; curChoices = rollChoices(); banMode = false; openLevelUp(true); });
 on('#btnSkip', () => { if (G.skips <= 0 || state !== 'levelup') return; logPick('skip'); G.skips--; banMode = false; nextLevelOrResume(); });
 on('#btnBanish', () => { if (state !== 'levelup') return; if (!banMode && G.banishes <= 0) return; banMode = !banMode; openLevelUp(true); });
-on('#btnBox', () => { if (state !== 'box') return; if (G.pendingLv > 0) openLevelUp(); else resume(); });
+on('#btnBox', () => {
+  if (state!=='box') return;
+  G.street.stats.branches=G.p.weapons.filter(w=>w.alt).map(w=>w.id);
+  recalc(); renderSlots();
+  if (G.pendingLv > 0) openLevelUp(); else resume(); });
 on('#btnAgain', startRun); on('#btnHome', toTitle);
 
 /* ───────── loop ───────── */
