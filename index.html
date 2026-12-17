@@ -191,6 +191,10 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 .room canvas{display:block;width:100%;aspect-ratio:50/21;max-width:100%;cursor:pointer}
 .portrait{border:3px solid var(--ink);border-radius:16px;overflow:hidden;background:#f7e8d4}
 .portrait canvas{display:block;width:100%;aspect-ratio:3/2;max-width:100%}
+.catStory{grid-column:1/-1;display:grid;gap:7px}
+.homecat+.homecat{border-top:1px solid var(--paper-2);padding-top:12px}
+#homeList .catcell{overflow-wrap:anywhere;white-space:normal;height:auto}
+#homeList .streetGuide .btn{margin-top:6px}
 .homecat{border-radius:12px;padding:4px}
 .homecat.picked{background:#fff3c4;box-shadow:inset 0 0 0 2px var(--butter)}
 .acts{display:flex;flex-direction:column;gap:5px;align-items:stretch}
@@ -231,6 +235,20 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 
 .list{display:flex;flex-direction:column;gap:8px}
 .scroll{max-height:min(52vh,460px);overflow-y:auto;padding-right:4px}
+#walkSetup{display:contents}
+#walkPortrait{display:flex;justify-content:center;gap:14px;align-items:center;background:var(--paper-2);border-radius:16px;padding:10px}
+#ovHome .room{flex-shrink:0}
+#walkPortrait canvas:first-child{width:25%}
+#walkPortrait canvas{width:16%;max-width:64px;height:auto;min-width:0;background:var(--paper);border-radius:12px;padding:3px}
+#walkModes,#ovHome .row:has(#tabHA){flex-wrap:nowrap;gap:6px}
+#ovHome .row:has(#tabHA) button{min-width:0;padding-inline:3px}
+#ovHome .panel{max-height:calc(100dvh - 44px);overflow-y:auto}
+#homeList{min-height:140px}
+#homeList .ds,#homeList .ev,#homeSub{word-break:keep-all}
+#btnStart{font-size:19px;padding-inline:8px}
+#walkInfo{white-space:pre-line;line-height:1.55;word-break:keep-all}
+#walkModes .btn{padding:8px 4px;font-size:14px}
+#walkModes .sel{background:var(--mint)}
 #boxItems{max-height:52vh;overflow-y:auto;padding:4px}
 .branch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:5px}
 .branch .nm{grid-column:1/-1;text-align:center}
@@ -298,7 +316,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
     <div class="panel title-panel">
       <canvas class="title-portrait" id="titlePortrait" width="344" height="120" aria-hidden="true"></canvas>
       <h1>길냥이 서바이벌</h1>
-      <p class="sub">길거리에서 20분을 버티고 대왕을 물리치세요.<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
+      <p class="sub">20분 생존 · 5분 산책 · 오늘의 골목<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
       <button class="btn primary" id="btnPlay" type="button">골목으로 나가기</button>
       <div class="menugrid">
         <button class="btn" id="btnHideout" type="button">아지트</button>
@@ -371,7 +389,15 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 
   <div class="overlay" id="ovPrep" hidden>
     <div class="panel">
-      <h2>누가, 어디로?</h2>
+      <h2>오늘은 어디로?</h2>
+      <div class="row" id="walkModes">
+        <button class="btn small" data-walk="classic">20분 생존</button>
+        <button class="btn small" data-walk="quick">5분 산책</button>
+        <button class="btn small" data-walk="daily">오늘의 골목</button>
+      </div>
+      <div id="walkPortrait" hidden></div>
+      <p class="sub" id="walkInfo"></p>
+      <div id="walkSetup">
       <div class="cats" id="cats"></div>
       <div class="infobox" id="catInfo"></div>
       <div class="skills" id="skills" aria-label="기술 고르기"></div>
@@ -379,6 +405,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <p class="sub skilldesc" id="compLine" hidden></p>
       <div class="stages" id="stages"></div>
       <button class="btn small" id="btnEndless" type="button" hidden>무한 모드: 꺼짐</button>
+      </div>
       <div class="row">
         <button class="btn" id="btnPrepBack" type="button">돌아가기</button>
         <button class="btn primary" id="btnStart" type="button">출발!</button>
@@ -517,13 +544,14 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 <script src="js/data.js?v=44ca2f6813"></script>
 <script src="js/art.js?v=3fc173b265"></script>
 <script src="js/art2.js?v=931ad3e97f"></script>
-<script src="js/room.js?v=7828dbde9b"></script>
+<script src="js/room.js?v=8d730dbef4"></script>
 <script src="js/content2.js?v=327aa1fe26"></script>
 <script src="js/content2-art.js?v=2b53516475"></script>
 <script src="js/storybook-world.js?v=c3aeee93f5"></script>
 <script src="js/maps.js?v=1095bd2318"></script>
 <script src="js/storybook-vfx.js?v=9ae4d88950"></script>
 <script src="js/district.js?v=505a387122"></script>
-<script src="js/game.js?v=c1deaba417"></script>
+<script src="js/walk.js?v=f12086a5ac"></script>
+<script src="js/game.js?v=e377efc702"></script>
 </body>
 </html>

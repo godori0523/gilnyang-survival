@@ -16,7 +16,7 @@ const { loadGame } = require('./page');
       function tick(frames=1) { for(let i=0;i<frames;i++) g.step(1/60); }
       for(const stage of Object.keys(GN.STAGES)) {
         const G=start(stage);
-        G.p.inv=1e6;
+        G.p.inv=1e6; G.p.weapons=[]; // Avoid random drops such as time stop while testing the shield.
         for (const [i,d] of GN.PLACES.entries()) {
           G.t=d.at; tick(); const q=G.street.places[i];
           check(q && !q.owned,stage+' discovery '+i);

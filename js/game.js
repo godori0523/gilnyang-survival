@@ -21,7 +21,8 @@ const xpNeed = l => l < 20 ? 5 + 10 * (l - 1) : l < 45 ? 195 + 18 * (l - 20) : l
 
 /* ───────── save ───────── */
 const SAVE_KEY = 'gilnyang-save-v2';
-const save = { autoLimit: true, speed: 1, coins: 0, shop: {}, cats: ['cheese'], cat: 'cheese', skill: 'jump', stage: 'alley', endless: false, ach: {}, flags: {}, unlockAll: false, mute: false,
+let walkMode='classic', dailyRules=false;
+const save = { shortBest:{}, dailyBest:null, autoLimit: true, speed: 1, coins: 0, shop: {}, cats: ['cheese'], cat: 'cheese', skill: 'jump', stage: 'alley', endless: false, ach: {}, flags: {}, unlockAll: false, mute: false,
   home: { cats: [], adopted: [], furn: {}, companion: null, uid: 0 },
   stats: { kills: 0, coins: 0, boxes: 0, deaths: 0, runs: 0, bossKills: 0, evolved: {}, best: {}, bestLv: {}, clears: {} } };
 const SAVE_DEFAULT = JSON.stringify(save);
@@ -32,11 +33,15 @@ function loadSave(src) {
     const s = src || JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!s) { const o = JSON.parse(localStorage.getItem('gilnyang-save-v1')); if (o && o.coins > 0) { save.coins = o.coins | 0; save.stats.coins = o.coins | 0; } return; }
     for (const k of ['coins', 'cat', 'skill', 'stage', 'endless', 'unlockAll', 'mute', 'speed']) if (k in s) save[k] = s[k];
+    if (s.shortBest && typeof s.shortBest==='object') save.shortBest=s.shortBest;
+    if (s.dailyBest && Number.isFinite(s.dailyBest.key)) save.dailyBest=s.dailyBest;
     if (typeof s.autoLimit === 'boolean') save.autoLimit = s.autoLimit;
     if (![1, 2, 3].includes(save.speed)) save.speed = 1;
     Object.assign(save.shop, s.shop); Object.assign(save.ach, s.ach); Object.assign(save.flags, s.flags);
     if (Array.isArray(s.cats)) save.cats = s.cats.filter(c => CATS[c]);
-    if (s.home) { const h = s.home, H = save.home; H.cats = Array.isArray(h.cats) ? h.cats.filter(c => c && CATS[c.breed]) : []; H.adopted = Array.isArray(h.adopted) ? h.adopted.filter(c => c && CATS[c.breed]) : []; Object.assign(H.furn, h.furn || {}); H.companion = h.companion ?? null; H.uid = h.uid | 0; }
+    if (s.home) { const h = s.home, H = save.home; H.cats = Array.isArray(h.cats) ? h.cats.filter(c => c && CATS[c.breed]) : []; H.adopted = Array.isArray(h.adopted) ? h.adopted.filter(c => c && CATS[c.breed]) : []; Object.assign(H.furn, h.furn || {}); H.companion = h.companion ?? null; H.uid = h.uid | 0;
+      H.days=Number.isSafeInteger(h.days)?h.days:0;
+      H.mail=Array.isArray(h.mail)?h.mail.filter(m=>m && H.adopted[m.index] && typeof m.note==='string').slice(0,12):[]; }
     if (s.stats) for (const k in save.stats) if (k in s.stats) { if (typeof save.stats[k] === 'object') Object.assign(save.stats[k], s.stats[k]); else save.stats[k] = s.stats[k]; }
     if (!save.cats.includes('cheese')) save.cats.push('cheese');
     if (!CATS[save.cat] || !save.cats.includes(save.cat)) save.cat = 'cheese';
@@ -119,7 +124,7 @@ async function initAcct() {
    One short summary per run goes to the server so the game can be balanced from real play: signed-in players under their
    id, everyone else under a random number made on this device. No names, e-mail or other personal details. It can be
    switched off on the title screen, and nothing is sent from practice runs or without the server (the claude.ai preview). */
-const BUILD = '2026-12-17-district', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
+const BUILD = '2026-12-17-walk', STATS_OFF_KEY = 'gilnyang-stats-off', DEVICE_KEY = 'gilnyang-device';
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 let statsOff = false, deviceId = '';
 try { statsOff = localStorage.getItem(STATS_OFF_KEY) === '1'; deviceId = localStorage.getItem(DEVICE_KEY) || ''; if (!/^[0-9a-f]{16,32}$/.test(deviceId)) { deviceId = hex(12); localStorage.setItem(DEVICE_KEY, deviceId); } }
@@ -128,11 +133,11 @@ const choiceKey = ch => ch.kind === 'w' || ch.kind === 'p' ? ch.id : ch.kind ===
 function logPick(what) { if (G && G.log && G.log.picks.length < 200) G.log.picks.push([Math.round(G.t), curChoices.map(choiceKey).join(','), what]); }
 function runSummary(end) {
   const p = G.p, r = Math.round, dmg = {}; for (const k in G.dmgBy) dmg[k] = r(G.dmgBy[k]);
-  return { v: BUILD, street: G.street.stats, end, speed: save.speed, stage: G.stageId, cat: G.catId, skill: G.sk.id, endless: !!G.endless, comp: (G.squad.find(m => m.companion) || {}).breed || null,
+  return { v: BUILD, mode:G.mode, day:G.daily?.date, score:G.daily?GN.WALK.score(G).points:undefined, street: G.street.stats, end, speed: save.speed, stage: G.stageId, cat: G.catId, skill: G.sk.id, endless: !!G.endless, comp: (G.squad.find(m => m.companion) || {}).breed || null,
     t: r(G.t), lv: G.level, won: !!G.won, killer: G.log.killer, kills: G.kills, bossKills: G.bossKills, coins: r(G.coins), boxes: G.boxes, rescues: G.rescueCount,
     revives: G.revUsed, hurt: r(G.log.hurt), hits: G.log.hits, skills: G.log.skills, maxHp: p.maxHp,
     w: p.weapons.map(w => [w.id, w.lv, w.evo ? 1 : 0]), p: p.passives.map(s => [s.id, s.lv]), order: G.log.order, picks: G.log.picks, evo: G.log.evo, dmg,
-    shop: Object.assign({}, save.shop), furn: Object.keys(save.home.furn).length, cats: save.cats.length, runsBefore: save.stats.runs,
+    shop: Object.assign({}, G.daily?GN.WALK.training:save.shop), furn: G.daily?0:Object.keys(save.home.furn).length, cats: save.cats.length, runsBefore: save.stats.runs,
     screen: { w: innerWidth, h: innerHeight, touch: matchMedia('(pointer: coarse)').matches, pad: PAD.on } };
 }
 function sendRun(end, keepalive) {
@@ -159,7 +164,7 @@ for (const a of ACHS) { ACH_BY[a.id] = a; if (a.rw.w) LOCK.w[a.rw.w] = a; if (a.
 for (const id in CATS) if (CATS[id].req) LOCK.cat[id] = ACH_BY[CATS[id].req];
 const unlocked = (kind, id) => save.unlockAll || !LOCK[kind][id] || !!save.ach[LOCK[kind][id].id];
 let devNoShop = false;                          // the practice range can switch permanent upgrades off
-const shopLv = id => devNoShop ? 0 : save.shop[id] || 0;
+const shopLv = id => devNoShop ? 0 : dailyRules ? GN.WALK.training[id] || 0 : save.shop[id] || 0;
 
 /* ───────── sound ───────── */
 let AC = null; const sfxAt = {};
@@ -256,10 +261,13 @@ function mkEnemy(type, css = 40) {
 let G = null, state = 'title';
 const input = { keys: new Set(), joy: null, auto: null };
 
-function newRun() {
-  const tier = STAGES[save.stage].tier;
+function newRun(mode='classic') {
+  const daily=mode==='daily'?GN.WALK.daily():null, short=mode!=='classic';
+  dailyRules=!!daily;
+  const sid=daily?'alley':save.stage, tier=STAGES[sid].tier;
   G = { t: 0, kills: 0, coins: 0, earned: 0, boxes: 0, bossKills: 0, level: 1, xp: 0, need: xpNeed(1), pendingLv: 0, won: false, endT: -1, cleared: false, quit: false, merged: false,
-    stageId: save.stage, stage: STAGES[save.stage], endless: !!(save.endless && (save.flags.endless || save.unlockAll)), catId: save.cat,
+    mode,short,daily, choicesRng:daily?GN.WALK.stream(daily.key):null,
+    stageId:sid, stage:STAGES[sid], endless:!short && !!(save.endless && (save.flags.endless || save.unlockAll)), catId:daily?daily.cat:save.cat,
     rerolls: shopLv('reroll'), skips: shopLv('skip'), banishes: shopLv('banish'), banned: {}, revUsed: 0, revTotal: 0,
     p: { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, maxHp: 1, fx: 1, fy: 0, face: 1, inv: 0, moving: false, gait: 0, step: 0, jump: null, hide: 0, weapons: [], passives: [], bonusMight: 0, bonusHp: 0, bonusSpd: 0, bonusCrit: 0 },
     enemies: [], shots: [], zones: [], objs: [], picks: [], fx: [], ebul: [], dmgBy: {}, acc: 0, waveSpawns: 0, wave: [], waveMin: -1, hi: 0,
@@ -268,17 +276,24 @@ function newRun() {
     street: { places:[], nextMeal:Infinity, shieldReady:0, team:{}, rushAt:0, careAt:0, familyAt:0, ready:0, fast:0, trailAt:0, next:72, bag:[], event:null,
       stats:{places:0, branches:[], teamMax:0, dashes:0, events:0, completed:0, auto:0} },
     squad: [], rescues: [], escortOffered: false, rescued: [], trail: [], nextRescue: 20, lastScare: -99, rescueCount: 0, rescueTold: false, rescueSpd: 1, compMul: 1,
-    sk: { id: save.skill, cd: 0, max: 1 } };
+    sk: { id: daily?daily.skill:save.skill, cd: 0, max: 1 } };
+  if (short) {
+    if (!daily) { G.p.bonusHp=30; G.p.bonusMight=0.12; }
+    Object.assign(G,{nextBoss:90,nextElite:42,nextHorde:155,nextDash:61,nextSwarm:36,nextRescue:10});
+    G.street.next=43;
+  }
   G.rescueSpd = hasF('plant') ? 1.3 : 1; G.compMul = hasF('toy') ? 1.4 : 1;
   G.squadMax = GN.SQUAD_MAX + shopLv('squadMax'); G.squadBuff = 0; G.frenzy = 0; G.shieldT = 0;
-  const comp = save.home.cats.find(c => c.uid === save.home.companion);
-  if (comp) { const m = newMember(comp.breed, comp.name, -24, 4); m.companion = true; m.stars = bondStars(comp.bond); G.squad.push(m); }
+  const comp = !daily && save.home.cats.find(c => c.uid === save.home.companion);
+  if (comp) { G.mood=moodId(comp); G.companionUid=comp.uid; const m = newMember(comp.breed, comp.name, -24, 4); m.companion = true; m.stars = bondStars(comp.bond); G.squad.push(m); }
   G.leechWindow = -1; G.leechKills = 0;
   G.log = { picks: [], order: [], evo: [], skills: 0, hurt: 0, hits: 0, killer: null, sent: false };
   mapInit();
-  addWeapon(CATS[save.cat].weapon); recalc(); G.p.hp = G.p.maxHp;
-  if (shopLv('startWeapon')) { const pool = Object.keys(WEAPONS).filter(id => id !== CATS[save.cat].weapon && unlocked('w', id)); if (pool.length) { addWeapon(pick(pool)); recalc(); } }
-  const sl = shopLv('startLv'); if (sl) { G.level += sl; G.need = xpNeed(G.level); G.pendingLv += sl; }
+  addWeapon(CATS[G.catId].weapon);
+  if (daily) addWeapon(daily.extra);
+  recalc(); G.p.hp = G.p.maxHp;
+  if (shopLv('startWeapon') || (short && !daily)) { const pool = Object.keys(WEAPONS).filter(id => id !== CATS[save.cat].weapon && unlocked('w', id)); if (pool.length) { addWeapon(pick(pool)); recalc(); } }
+  const sl = shopLv('startLv')+(short?3:0); if (sl) { G.level += sl; G.need = xpNeed(G.level); G.pendingLv += sl; }
 }
 function addWeapon(id) { G.p.weapons.push({ id, lv: 1, evo: false, lb: 0, lbDmg: 0, lbArea: 0, lbCd: 0, t: 0.4, ang: 0, burst: 0, bt: 0, tt: 0, pets: [], S: null }); }
 const plv = id => { const s = G.p.passives.find(x => x.id === id); return s ? s.lv : 0; };
@@ -300,7 +315,7 @@ function recalc() {
   p.area = 1 + 0.1 * plv('tail') + 0.05 * s('area') + (m.area || 0);
   p.pspeed = 1 + 0.1 * plv('feather') + 0.1 * s('pspeed') + (m.pspeed || 0);
   p.dur = 1 + 0.1 * plv('cushion') + 0.15 * s('dur') + (m.dur || 0);
-  p.amount = plv('mirror') + s('amount') + (m.amount || 0);
+  p.amount = plv('mirror') + Math.max(G.mode==='quick'?1:0,s('amount')) + (m.amount || 0);
   p.magnet = 70 * (1 + 0.3 * plv('bell') + 0.25 * s('magnet'));
   p.luck = 1 + 0.1 * plv('clover') + 0.1 * s('luck') + (m.luck || 0);
   p.growth = 1 + 0.08 * plv('crown') + 0.03 * s('growth') + (m.growth || 0);
@@ -316,9 +331,14 @@ function recalc() {
   p.coinDrop = 1 + 0.3 * plv('coinLuck') + 0.1 * s('coinDrop'); const sh = plv('shieldFur'); p.shieldCd = sh ? 14 - 2 * sh : s('shield') ? 15 : 0;
   p.berserk = plv('nightOwl') ? 0.1 + 0.1 * plv('nightOwl') : 0; p.stillRegen = plv('napPillow'); p.pierce = plv('awl') + s('pierce'); p.momentum = 0.08 * plv('dashShoes');
   p.curse += 0.1 * s('challenge'); p.greed += 0.15 * s('challenge') + (hasF('parasol') ? 0.05 : 0);
+  if (G.mood===0) p.squadMul*=1.1;
+  if (G.mood===1) p.regen+=0.2;
+  if (G.mood===2) p.magnet*=1.15;
+  if (G.mood===3) p.skillMul*=0.94;
+  if (G.mood===5) p.rescueMul*=1.2;
   const mh = Math.max(20, Math.round((100 + (m.hp || 0) + (p.bonusHp || 0) + (hasF('bowl') ? 10 : 0) + (hasF('fountain') ? 10 : 0)) * (1 + 0.2 * plv('belly') + 0.1 * s('maxhp'))));
   if (mh > p.maxHp) p.hp += mh - p.maxHp; p.maxHp = mh; p.hp = Math.min(p.hp, mh);
-  G.revTotal = plv('ninelives') + s('revival');
+  G.revTotal = plv('ninelives') + Math.max(G.short?1:0,s('revival'));
   for (const w of p.weapons) computeW(w);
 }
 const evolved = w => w.alt ? GN.BRANCHES[w.id] : WEAPONS[w.id].evo;
@@ -413,7 +433,7 @@ function stageHp() {
 }
 const minCrowd = m => Math.min(MAX_ENEMIES, Math.round((12 + 1.5 * G.stage.tier + 7.5 * m) * SPAWN_MUL));
 function spawn(type, o = {}) {
-  const T = ENEMIES[type], p = G.p, elite = !!o.elite, m = G.t / 60;
+  const T = ENEMIES[type], p = G.p, elite = !!o.elite, m = G.t / (G.short?24:60);
   const fixed = !!(T.dash || T.boss || T.prop);
   const hm = (T.prop ? 1 : T.boss ? (o.hpMul || 1) * (1 + 0.006 * G.level) : (1 + m * 0.15 + Math.max(0, m - 7) * 0.13 + Math.max(0, m - 14) * 0.10 + Math.max(0, m - 20) * 0.30) * p.curse) * (T.prop ? 1 : stageHp());
   const a = o.ang ?? rand(TAU), dist = o.dist ?? viewR(), sc = elite ? 1.6 : 1;
@@ -451,7 +471,7 @@ function spawnWaveEnemy(type) {
 }
 function spawnUpdate(dt) {
   if (G.dev && !G.dev.mobs) return;
-  const t = G.t, p = G.p, m = Math.floor(t / 60), R = G.stage.roster;
+  const t = G.t, p = G.p, m = Math.floor(t / (G.short?24:60)), R = G.stage.roster;
   if (m !== G.waveMin) { G.waveMin = m; buildWave(m); }
   const bossAlive = G.boss && !G.boss.dead;
   const rate = (1.5 + G.stage.tier * 0.16 + Math.min(m, 30) * 0.65) * SPAWN_MUL * p.curse * (t < G.hordeUntil ? 2.2 : 1) * (bossAlive ? 0.55 : 1);
@@ -465,7 +485,7 @@ function spawnUpdate(dt) {
   }
   if (t >= G.nextHorde) { G.nextHorde += 150; G.hordeUntil = t + 20; banner(ENEMIES[R[Math.max(0, G.hi - 1)]].name + ' 대이동!'); sfx('warn'); }
   if (t >= G.nextElite) {
-    G.nextElite += 85; if (!bossAlive) { const type = R[G.hi]; spawn(type, { elite: true }); banner('골목대장 ' + ENEMIES[type].name + ' 등장!'); sfx('warn'); }
+    G.nextElite += G.short?49:85; if (!bossAlive) { const type = R[G.hi]; spawn(type, { elite: true }); banner('골목대장 ' + ENEMIES[type].name + ' 등장!'); sfx('warn'); }
   }
   if (t >= G.nextPack && !G.dev) {
     const betweenWaves = !bossAlive && G.nextBoss - t > 12 && t >= G.hordeUntil + 5 &&
@@ -488,8 +508,8 @@ function spawnUpdate(dt) {
   }
   if (t >= G.nextBoss) {
     G.bossN++; const n = G.bossN, mul = n === 1 ? 1 : n === 2 ? 2.2 : 4.0 * Math.pow(1.6, n - 3);
-    G.nextBoss += n === 1 ? 420 : 360;
-    const b = spawn(G.stage.boss, { hpMul: mul }); b.final = n === 3 && !G.endless; G.boss = b;
+    G.nextBoss = G.short ? (n===1?180:n===2?255:Infinity) : G.nextBoss+(n===1?420:360);
+    const b = spawn(G.stage.boss, { hpMul: G.short?[0.34,0.88,1.35][n-1]:mul }); b.final = !G.short && n === 3 && !G.endless; G.boss = b;
     banner(ENEMIES[G.stage.boss].name + ' 등장!'); sfx('warn');
   }
   if (t >= G.nextProp) { G.nextProp += rand(14, 22); spawn(G.stage.prop, { dist: viewR() * rand(0.5, 0.9) }); }
@@ -533,7 +553,7 @@ function kill(e) {
   if (T.boss && G.dev) { G.dev.killT = G.t; G.won = true; G.endT = G.t + 1.5; G.shake = 16; sfx('boom'); banner(T.name + ' 격파!'); for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; return; }
   if (T.boss) {
     G.bossKills++; G.shake = 16; sfx('boom'); drop('box', e.x, e.y); drop('bag', e.x + 20, e.y, 50); drop('churu', e.x - 20, e.y);
-    if (G.bossN >= 3 && !G.cleared) { G.cleared = true; save.stats.clears[G.stageId] = (save.stats.clears[G.stageId] || 0) + 1; }
+    if (!G.short && G.bossN >= 3 && !G.cleared) { G.cleared = true; save.stats.clears[G.stageId] = (save.stats.clears[G.stageId] || 0) + 1; }
     if (e.final) { G.won = true; G.endT = G.t + 1.8; for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; }
     else banner(T.name + ' 격파!');
     return;
@@ -555,6 +575,7 @@ function hurtPlayer(d, src) {
   }
   if (p.thorns) forNear(p.x, p.y, 80, e => { if (!e.T.prop && Math.hypot(e.x - p.x, e.y - p.y) < 80 + e.r) hurt(e, 8 * p.thorns * (1 + G.level * 0.03), 'thorns'); });
   p.hp -= Math.max(1, d - p.armor); G.log.hurt += Math.max(1, d - p.armor); G.log.hits++; p.inv = 0.55; G.shake = 9; sfx('hurt'); padRumble(140, 0.55); G.vig = 1; hitStop(0.035);
+  guestHelp();
   if (G.squad.length && G.t - G.lastScare > 12 && Math.random() < (G.street.team.guard ? 0.25 : 0.5)) scareOne();
   if (p.hp > 0) return;
   if (G.revUsed < G.revTotal) {
@@ -996,7 +1017,7 @@ function streetTarget(radius) {
 function placeUpdate(dt) {
   const p=G.p, s=G.street;
   for (const [i,def] of GN.PLACES.entries()) {
-    if (G.t < def.at) break;
+    if (G.t < (G.short?GN.WALK.places[i]:def.at)) break;
     let q=s.places[i];
     if (q && q.owned) continue;
     if (!q && (G.boss && !G.boss.dead)) continue;
@@ -1063,11 +1084,11 @@ function streetUpdate(dt) {
   }
   if (!s.event && G.t >= s.next && !(G.boss && !G.boss.dead) && G.nextBoss - G.t > 40 && G.t >= G.hordeUntil) {
     if (!s.bag.length) s.bag = [0,1,2,3];
-    const id = s.bag.splice(Math.floor(rand(s.bag.length)),1)[0], info = EVENTS[id];
+    const id = s.bag.splice(G.daily?G.daily.key%s.bag.length:Math.floor(rand(s.bag.length)),1)[0], info = EVENTS[id];
     const points = [streetTarget(290)];
     if (id === 1) points.push(streetTarget(240),streetTarget(350));
     s.event = {id,info,points,until:G.t+32,progress:0};
-    s.next = G.t + 285; s.stats.events++;
+    s.next = G.t + (G.short?100:285); s.stats.events++;
     banner(info.name + ' · ' + info.goal); sfx('meow');
   }
   const e = s.event;
@@ -1134,11 +1155,12 @@ function rescueDone(r) {
   G.fx.push({ type: 'ring', x: r.x, y: r.y, r: RESCUE_R, t: 0, life: 0.45, col: COL.mint });
   if (r.member) { r.member.x = r.x; r.member.y = r.y; r.member.mode = 'follow'; r.member.joinedAt = G.t; G.squad.push(r.member); refreshTeam(); banner(jo(r.name, '가', '이') + ' 돌아왔다!'); return; }
   G.rescueCount++;
+  const memory={stage:G.stageId,at:Math.floor(G.t),escort:!!r.shelter};
   if (!r.shelter && G.squad.length < G.squadMax) {
-    const m = newMember(r.breed, r.name, r.x, r.y); m.joinedAt = G.t; G.squad.push(m); refreshTeam(); G.rescued.push({ breed: r.breed, name: r.name, member: m });
+    const m = newMember(r.breed, r.name, r.x, r.y); m.joinedAt = G.t; G.squad.push(m); refreshTeam(); G.rescued.push({ memory, breed: r.breed, name: r.name, member: m });
     banner(jo(r.name, '를', '을') + ' 구했다! 무리에 들어왔다');
   } else {
-    G.rescued.push({ breed: r.breed, name: r.name, member: null });
+    G.rescued.push({ memory, breed: r.breed, name: r.name, member: null });
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.25); for (let i = 0; i < 4; i++) drop('xp', r.x + rand(-20, 20), r.y + rand(-20, 20), 10);
     banner(jo(r.name, '를', '을') + ' 구했다! 아지트로 먼저 보냈다');
   }
@@ -1192,7 +1214,7 @@ function updateEscort(r, dt) {
 
 function rescuesUpdate(dt) {
   const p = G.p;
-  if (G.t >= G.nextRescue) { G.nextRescue = G.t + GN.RESCUE_EVERY; if (G.rescues.filter(r => !r.scared).length < 2) spawnRescue(); }
+  if (G.t >= G.nextRescue) { G.nextRescue = G.t + (G.short?21:GN.RESCUE_EVERY); if (G.rescues.filter(r => !r.scared).length < 2) spawnRescue(); }
   for (const r of G.rescues) {
     if (r.shelter) { if (G.endT < 0) updateEscort(r, dt); continue; }
     const d = Math.hypot(r.x - p.x, r.y - p.y);
@@ -1459,9 +1481,9 @@ function gainCoins(n) { const v = n * G.p.greed * GN.COIN_MUL; G.coins += v; G.e
 function collect(k) {
   const p = G.p;
   switch (k.type) {
-    case 'xp': G.xp += k.val * p.growth; sfx('pick'); break;
+    case 'xp': G.xp += k.val * p.growth * (G.short?3.5:1); sfx('pick'); break;
     case 'coin': case 'bag': gainCoins(k.val); sfx('coin'); break;
-    case 'churu': p.hp = Math.min(p.maxHp, p.hp + 30 * (1 + 0.2 * shopLv('healItem'))); sfx('coin'); G.fx.push({ type: 'ring', x: p.x, y: p.y, r: 40, t: 0, life: 0.35, col: COL.mint }); break;
+    case 'churu': p.hp = Math.min(p.maxHp, p.hp + 30 * (G.mood===4?1.3:1) * (1 + 0.2 * shopLv('healItem'))); sfx('coin'); G.fx.push({ type: 'ring', x: p.x, y: p.y, r: 40, t: 0, life: 0.35, col: COL.mint }); break;
     case 'bell': for (const q of G.picks) if (q.type === 'xp' || q.type === 'coin' || q.type === 'bag') q.pull = true; sfx('coin'); break;
     case 'hiss': { screenFlash('#ffffff', 0.6); const vr = viewR(); for (const e of G.enemies) { if (e.dead || e.T.prop || Math.hypot(e.x - p.x, e.y - p.y) > vr) continue; hurt(e, e.heavy ? 300 : 99999, 'hiss'); }
       G.fx.push({ type: 'ring', x: p.x, y: p.y, r: vr, t: 0, life: 0.5, col: COL.salmon }); G.shake = 10; sfx('boom'); break; }
@@ -1595,7 +1617,7 @@ function rewardText(a) {
   return out.join(', ');
 }
 function checkAchs() {
-  if (G && G.dev) return;                        // practice runs never count
+  if (G && (G.dev || G.daily)) return; // Practice and daily challenges do not award achievements.
   const q = achQ(); let any = false;
   for (const a of ACHS) {
     if (save.ach[a.id]) continue; let ok = false; try { ok = a.test(q); } catch (e) { ok = false; }
@@ -1620,6 +1642,9 @@ function getMove() {
 function update(dt) {
   const p = G.p; G.t += dt; G.fxBudget = 28;
   if (G.endT >= 0) { fxUpdate(dt); partsUpdate(dt); G.shake *= Math.exp(-6 * dt); if (G.t >= G.endT) finish(); return; }
+  if (G.short && G.t>=300) {
+    G.t=300; G.won=true; G.endT=300; finish(); return;
+  }
   const m = getMove(); p.moving = !!(m.x || m.y) && !p.jump && !(p.hide > 0);
   const x = p.x, y = p.y, grounded = !p.jump && p.hide <= 0;
   if (p.jump) { const J = p.jump; J.t += dt; p.x += J.vx * dt; p.y += J.vy * dt; if (J.t >= J.dur) { p.jump = null; landJump(); } }
@@ -1827,6 +1852,11 @@ function render(now) {
     if (e.elite) { const w = e.r * 2; c.fillStyle = INK; c.fillRect(e.x - w / 2 - 2, e.y - e.r - 16, w + 4, 8); c.fillStyle = COL.salmon; c.fillRect(e.x - w / 2, e.y - e.r - 14, w * clamp(e.hp / e.maxHp, 0, 1), 4); }
   }
   if (!catDrawn) drawPlayer();
+  if (G.guest && G.t-G.guest.joinedAt<3.5) {
+    const a=G.guest, t=G.t-a.joinedAt;
+    a.x=p.x+Math.cos(t*2)*46; a.y=p.y+Math.sin(t*2)*32; a.moving=true; a.face=Math.sin(t*2)>0?-1:1;
+    drawSquadCat(c,a,gt,0.95);
+  }
   for (const m of G.squad) if (inView(m.x, m.y, 40)) {
     drawSquadCat(c, m, gt, 0.72);
     if (ALLY[m.breed].kind === 'chill') for (let i = 0; i < 3; i++) { const a = gt * 1.8 + i * TAU / 3 + m.seed * 6; snowflake(c, m.x + Math.cos(a) * 17, m.y - 4 + Math.sin(a) * 8, 3.2); }
@@ -1900,7 +1930,7 @@ function render(now) {
 const hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function updateHud() {
-  setText('#timer', fmtTime(G.t)); setText('#kills', '처치 ' + num(G.kills)); setText('#coins', '동전 ' + num(G.coins)); setText('#lvl', 'Lv ' + G.level); setText('#squadPill', `무리 ${G.squad.length}/${G.squadMax}${Object.keys(G.street.team).length ? ' ★'+Object.keys(G.street.team).length : ''}`);
+  setText('#timer', fmtTime(G.short?Math.ceil(Math.max(0,300-G.t)):G.t)); setText('#kills', '처치 ' + num(G.kills)); setText('#coins', G.daily?num(GN.WALK.score(G).points)+'점':'동전 ' + num(G.coins)); setText('#lvl', 'Lv ' + G.level); setText('#squadPill', `무리 ${G.squad.length}/${G.squadMax}${Object.keys(G.street.team).length ? ' ★'+Object.keys(G.street.team).length : ''}`);
   const w = Math.round(G.xp / G.need * 100) + '%'; if (hudCache.xp !== w) { hudCache.xp = w; $('#xpfill').style.width = w; }
   const S = G.sk, pr = S.cd > 0 ? (S.cd / S.max).toFixed(3) : '0';
   if (hudCache.skp !== pr) { hudCache.skp = pr; const b = $('#btnSkill'); b.style.setProperty('--p', pr); b.classList.toggle('ready', S.cd <= 0); }
@@ -1934,8 +1964,71 @@ function renderSlots() {
 }
 
 /* ───────── the hideout and adoption ───────── */
+/* Memories are scoped to an individual, including when two cats share a name. */
+const MOODS=[
+  ['용감이','무리 피해 +10%','앞장서서 꼬리를 세워요.','이젠 청소기가 켜져도 안 숨어. 네가 옆에 있던 날을 떠올리거든.'],
+  ['개냥이','초당 체력 +0.2','이마를 손에 꾹 비벼요.','현관 소리가 나면 먼저 달려가. 안아 주는 팔이 하나 더 생겼어.'],
+  ['호기심쟁이','수집 반경 +15%','손끝을 킁킁거리며 살펴봐요.','창문 너머 참새를 세다가 졸았어. 내일은 끝까지 세어 볼 거야.'],
+  ['장난꾸러기','기술 대기시간 -6%','손을 톡 치고 폴짝 뛰어요.','오늘도 양말 한 짝을 숨겼어. 가족들이랑 온 집을 뒤졌지.'],
+  ['먹보','츄르 회복량 +30%','배를 보이며 간식을 기다려요.','밥그릇에 참치가 가득했어! 네 몫도 조금 남겨 뒀어.'],
+  ['의리냥','구조 속도 +20%','다른 친구까지 불러와요.','함께 걷던 골목이 생각나. 위험할 땐 날 불러 줘.']
+];
+function moodId(cat) {
+  if (Number.isInteger(cat.mood) && MOODS[cat.mood]) return cat.mood;
+  let h=cat.uid||0;
+  for(const ch of cat.breed+cat.name) h=(Math.imul(h,31)+ch.charCodeAt(0))>>>0;
+  return h%MOODS.length;
+}
+function memories(cat) {
+  const m=cat.memory||{}, stage=STAGES[m.stage];
+  const items=[];
+  if (stage) items.push(stage.name+' '+fmtTime(m.at)+(m.escort?' · 쉼터까지 호위':' · 첫 만남'));
+  if (m.trips) items.push('동행 '+m.trips+'회 · 함께 처치 '+num(m.kills)+' · 보스 '+m.bosses);
+  if (m.plays) items.push('함께 놀기 '+m.plays+'회');
+  if (cat.visits) items.push('깜짝 도움 '+cat.visits+'회');
+  return items.join(' / ') || '다음 추억을 기다려요.';
+}
+function interact(cat,play) {
+  pickCat(cat.uid);
+  const m=cat.memory ||= {}, H=save.home;
+  const reward=cat.bond<GN.BOND_MAX && cat.lastCare!==(H.days||0);
+  if (reward) { cat.bond++; cat.lastCare=H.days||0; }
+  if (play) m.plays=(m.plays||0)+1;
+  GN.room.pop(cat.uid,play); initAudio(); sfx('meow');
+  toast(cat.name+' · '+(play?'털실 공을 쫓아 뛰어요!':MOODS[moodId(cat)][2])+(reward?' ♥ +1':''));
+  writeSave(); checkAchs(); refreshHome();
+}
+function deliverLetter(H,out) {
+  if (!H.adopted.length) return;
+  const first=H.adopted.findIndex(a=>!a.posted);
+  if (first<0 && H.days%3!==0) return;
+  const index=first>=0?first:Math.floor(H.days/3)%H.adopted.length;
+  const a=H.adopted[index], m=a.memory||{};
+  const note=[MOODS[moodId(a)][3], '오늘 햇살이 포근해서 창가에서 한참 식빵을 구웠어. 너도 따뜻하게 지내!',
+    m.plays?'오늘 털실 공을 찾았어. 우리 같이 놀던 게 생각났지.':'새 박스가 왔어. 나한테 꼭 맞는 집이 하나 더 생겼어.'][ (a.posted||0)%3 ];
+  a.posted=(a.posted||0)+1;
+  const mail=H.mail ||= [];
+  mail.unshift({index,note,day:H.days,read:false}); mail.length=Math.min(12,mail.length);
+  out.letter=a.name;
+}
+function guestHelp() {
+  if (G.dev || G.daily || G.guest || G.t<30 || !save.home.adopted.length) return;
+  if (G.p.hp>G.p.maxHp*0.25 || G.p.hp<=0) return;
+  // One roll per run. No repeated rolls while hovering near the threshold.
+  if (G.guestRolled) return;
+  G.guestRolled=true;
+  if (Math.random()>=0.4) return;
+  const a=pick(save.home.adopted), p=G.p;
+  G.guest={...newMember(a.breed,a.name,p.x,p.y),joinedAt:G.t};
+  a.visits=(a.visits||0)+1;
+  p.hp=Math.min(p.maxHp,p.hp+p.maxHp*0.15); p.inv=Math.max(p.inv,1.5);
+  for(const b of G.ebul) if(Math.hypot(b.x-p.x,b.y-p.y)<165) b.dead=true;
+  boom(p.x,p.y,165,12+G.level,'squad',{stun:0.8,col:COL.mint});
+  banner(jo(a.name,'가','이')+' 도와주러 왔어요!'); sfx('meow');
+}
+
 const FURN = GN.FURN;
-const hasF = id => !!save.home.furn[id];
+const hasF = id => !dailyRules && !!save.home.furn[id];
 const homeCap = () => GN.HOME_CAP + (hasF('tower') ? 3 : 0) + (hasF('house') ? 3 : 0) + (hasF('hammock') ? 3 : 0) + (hasF('cabin') ? 3 : 0);
 const snackCost = () => hasF('feeder') ? Math.round(GN.SNACK_COST / 2) : GN.SNACK_COST;
 /* the first twelve cats live indoors, the rest in the yard */
@@ -1947,19 +2040,27 @@ let homeTab = 'c', homeSel = null;
 /* after a run: rescued cats move in, everyone who stayed home gets closer */
 function settleHome() {
   const H = save.home, out = { home: 0, mom: 0, lost: 0, ready: [], bumped: 0 };
+  if (G.t>=60 && !G.quit) { H.days=(H.days||0)+1; deliverLetter(H,out); }
   if (G.t >= 60) for (const c of H.cats) {
+    if (c.uid===G.companionUid && !G.quit) {
+      const m=c.memory ||= {};
+      m.trips=(m.trips||0)+1; m.kills=(m.kills||0)+G.kills; m.bosses=(m.bosses||0)+G.bossKills;
+    }
     const b0 = c.bond; c.bond = Math.min(GN.BOND_MAX, c.bond + 1 + (hasF('cushion') ? 1 : 0) + (c.uid === H.companion ? 1 : 0));
     if (c.bond > b0) out.bumped++; if (b0 < GN.BOND_MAX && c.bond >= GN.BOND_MAX) out.ready.push(c.name);
   }
   for (const r of G.rescued) {
     if (r.member && !G.squad.includes(r.member)) { r.status = 'lost'; out.lost++; }
-    else if (H.cats.length < homeCap()) { H.cats.push({ uid: ++H.uid, breed: r.breed, name: r.name, bond: 0, fed: -1 }); r.status = 'home'; out.home++; }
+    else if (H.cats.length < homeCap()) { const cat={uid:++H.uid,breed:r.breed,name:r.name,bond:0,fed:-1,memory:r.memory};
+      cat.mood=moodId(cat); H.cats.push(cat); r.status = 'home'; out.home++; }
     else { r.status = 'mom'; out.mom++; save.coins += GN.MOM_COIN; }
   }
   return out;
 }
 function homeNote(o) {
   const parts = [];
+  if (o.letter) parts.push(o.letter+'에게서 편지가 왔어요!');
+  if (G.guest) parts.push(G.guest.name+'의 깜짝 도움으로 위기를 넘겼어요.');
   if (o.home) parts.push(`${o.home}마리가 아지트에 새로 들어왔어요.`);
   if (o.bumped) parts.push(`아지트 고양이 ${o.bumped}마리와 더 친해졌어요.`);
   if (o.ready.length) parts.push(`${o.ready.join(', ')} 입양 준비를 마쳤어요!`);
@@ -1967,22 +2068,27 @@ function homeNote(o) {
   if (o.lost) parts.push(`${o.lost}마리는 놀라서 숨은 채 길을 잃었어요.`);
   return parts.join(' ');
 }
-function openHome() { state = 'menu'; refreshHome(); show('#ovHome'); }
+function openHome() { setHud(false); state = 'menu'; refreshHome(); show('#ovHome'); }
 function refreshHome() {
   const H = save.home, cap = homeCap(), comp = H.cats.find(c => c.uid === H.companion);
   for (const k of ['c', 'f', 'a']) $('#tabH' + k.toUpperCase()).classList.toggle('sel', homeTab === k);
   const nIn = Math.min(LIVING, H.cats.length); $('#roomIn').textContent = `거실 ${nIn}`; $('#roomOut').textContent = `마당 ${H.cats.length - nIn}`;
   $('#roomIn').classList.toggle('sel', homeRoom === 'in'); $('#roomOut').classList.toggle('sel', homeRoom === 'out');
   $('#homeSub').textContent = `고양이 ${H.cats.length}/${cap} · 입양 보낸 고양이 ${H.adopted.length}마리 · 함께 나갈 고양이: ${comp ? comp.name : '없음'}`;
+  const unread=(H.mail||[]).filter(l=>!l.read).length;
+  $('#tabHA').textContent=unread?'편지 '+unread+'통':'앨범·편지';
   $('#wallet4').textContent = num(save.coins);
   const box = $('#homeList'); box.textContent = '';
   const btn = (text, cls, fn, dis) => { const b = el('button', 'btn small ' + (cls || ''), text); b.type = 'button'; b.disabled = !!dis; b.addEventListener('click', fn); return b; };
   if (homeTab === 'c') {
     if (!H.cats.length) { box.appendChild(el('p', 'sub', '아직 아지트에 고양이가 없어요. 골목에서 갇힌 길고양이를 구하면 판이 끝난 뒤 여기로 와요.')); return; }
+    box.appendChild(el('p','sub','쓰다듬거나 놀아주면 친밀도 +1 · 1분 이상 모험을 마치면 다시 받을 수 있어요.'));
     for (const cat of H.cats) {
       const r = el('div', 'item homecat' + (cat.uid === homeSel ? ' picked' : '')); r.dataset.uid = cat.uid; r.appendChild(mkCat(cat.breed, 28));
       const m = el('div'); m.appendChild(nameEl(cat.name, cat.uid === H.companion ? 'comp' : null));
       m.appendChild(el('div', 'ds', `${CATS[cat.breed].name} · ${ALLY[cat.breed].desc}`));
+      const mood=MOODS[moodId(cat)];
+      m.appendChild(el('div','ev',mood[0]+' · 동행 시 '+mood[1]));
       const hearts = el('div', 'pips hearts'); hearts.setAttribute('aria-label', `친밀도 ${cat.bond}/${GN.BOND_MAX}`); for (let i = 0; i < GN.BOND_MAX; i++) hearts.appendChild(el('i', i < cat.bond ? 'on' : '')); m.appendChild(hearts);
       m.appendChild(el('div', 'ev', `함께 나가면 ${'★'.repeat(bondStars(cat.bond))}`)); r.appendChild(m);
       const acts = el('div', 'acts'), fed = cat.fed === save.stats.runs, full = cat.bond >= GN.BOND_MAX;
@@ -1992,7 +2098,12 @@ function refreshHome() {
         save.coins -= snackCost(); cat.bond = Math.min(GN.BOND_MAX, cat.bond + 1); cat.fed = save.stats.runs; pickCat(cat.uid); GN.room.pop(cat.uid); initAudio(); sfx('coin'); writeSave(); checkAchs(); refreshHome();
       }, fed || save.coins < snackCost()));
       acts.appendChild(btn(cat.uid === H.companion ? '함께 나감' : '함께 나가기', cat.uid === H.companion ? 'sel' : '', () => { H.companion = H.companion === cat.uid ? null : cat.uid; pickCat(cat.uid); writeSave(); refreshHome(); }));
-      r.appendChild(acts); box.appendChild(r);
+      r.appendChild(acts);
+      const history=el('div','catStory');
+      history.appendChild(el('div','ds',memories(cat)));
+      const row=el('div','row');
+      row.append(btn('쓰다듬기','',()=>interact(cat,false)),btn('털실 놀이','',()=>interact(cat,true)));
+      history.appendChild(row); r.appendChild(history); box.appendChild(r);
     }
   } else if (homeTab === 'f') {
     for (const id of Object.keys(FURN)) {
@@ -2003,8 +2114,21 @@ function refreshHome() {
     }
   } else {
     if (!H.adopted.length) { box.appendChild(el('p', 'sub', '아직 입양 보낸 고양이가 없어요. 친밀도 다섯 칸이 차면 동네 가족에게 입양을 보낼 수 있어요.')); return; }
+    box.appendChild(el('p','sub','1분 이상 모험을 마치면 첫 편지가 와요. 최근 12통을 간직합니다.'));
+    for (const letter of H.mail||[]) {
+      const a=H.adopted[letter.index]; if (!a) continue;
+      const card=el('div','streetGuide');
+      card.appendChild(el('div','nm',a.family+'네 '+a.name+'의 편지 · '+letter.day+'번째 외출'));
+      card.appendChild(el('div','ds',letter.note));
+      if (!letter.read) card.appendChild(btn('답장하고 동전 20 받기','sel',()=>{
+        if(letter.read) return;
+        letter.read=true; save.coins+=20; initAudio(); sfx('coin'); writeSave(); refreshHome();
+      }));
+      else card.appendChild(el('div','ev','답장을 보냈어요 ♥'));
+      box.appendChild(card);
+    }
     const grid = el('div', 'catgrid'); box.appendChild(grid);
-    for (const a of [...H.adopted].reverse()) { const card = el('div', 'catcell ok'); card.appendChild(mkCat(a.breed, 28)); card.appendChild(el('b', '', a.name)); card.appendChild(el('span', '', `${a.family}네 가족`)); grid.appendChild(card); }
+    for (const a of [...H.adopted].reverse()) { const card = el('div', 'catcell ok'); card.appendChild(mkCat(a.breed, 28)); card.appendChild(el('b', '', a.name)); card.appendChild(el('span', '', `${a.family}네 가족`)); card.appendChild(el('span','',MOODS[moodId(a)][0])); card.appendChild(el('span','',memories(a))); grid.appendChild(card); }
   }
 }
 /* adoption: ask first, then celebrate */
@@ -2012,14 +2136,14 @@ let adoptCat = null, adoptFam = '', adoptDone = false;
 function openAdopt(cat) {
   adoptCat = cat; adoptFam = pick(GN.FAMILIES); adoptDone = false;
   $('#adoptTitle').textContent = '입양 보낼까요?';
-  $('#adoptText').textContent = `${jo(cat.name, '를', '을')} ${adoptFam}네 가족에게 보낼까요? 입양 보낸 고양이는 앨범에 남고, 더는 함께 나갈 수 없어요.`;
+  $('#adoptText').textContent = `${jo(cat.name, '를', '을')} ${adoptFam}네 가족에게 보낼까요? 동행은 끝나지만 앨범에 추억이 남아요. 편지를 보내거나 위험할 때 찾아올 수도 있어요.`;
   $('#btnAdoptOk').textContent = '입양 보내기'; $('#btnAdoptNo').hidden = false; show('#ovAdopt');
 }
 function confirmAdopt() {
   const H = save.home, cat = adoptCat; if (!cat) return;
   if (adoptDone) { adoptCat = null; homeTab = 'a'; openHome(); return; }
   H.cats = H.cats.filter(c => c.uid !== cat.uid); if (H.companion === cat.uid) H.companion = null;
-  H.adopted.push({ breed: cat.breed, name: cat.name, family: adoptFam, run: save.stats.runs });
+  H.adopted.push({ mood:moodId(cat),memory:cat.memory,breed: cat.breed, name: cat.name, family: adoptFam, run: save.stats.runs });
   save.coins += GN.ADOPT_REWARD; adoptDone = true; writeSave(); checkAchs(); initAudio(); sfx('win');
   $('#adoptTitle').textContent = '새 가족이 생겼어요!';
   $('#adoptText').textContent = `${jo(cat.name, '가', '이')} ${adoptFam}네 가족이 되었어요. 고마움의 표시로 동전 ${GN.ADOPT_REWARD}개를 받았어요.`;
@@ -2053,11 +2177,25 @@ function refreshTitle() {
   $('#wallet').textContent = num(save.coins); muteLabel(); acctLabel(); statNote(); $('#btnDev').hidden = !DEV.on;
   const done = ACHS.filter(a => save.ach[a.id]).length, best = Math.max(0, ...Object.values(save.stats.best));
   $('#best').textContent = `최고 기록 ${fmtTime(best)} · 업적 ${done}/${ACHS.length}`;
-  const ready = save.home.cats.filter(c => c.bond >= GN.BOND_MAX).length; $('#btnHideout').textContent = ready ? `아지트 · 입양 준비 ${ready}` : '아지트';
+  const ready = save.home.cats.filter(c => c.bond >= GN.BOND_MAX).length; const mail=(save.home.mail||[]).filter(l=>!l.read).length;
+  $('#btnHideout').textContent = mail?'아지트 · 새 편지 '+mail+'통':ready ? `아지트 · 입양 준비 ${ready}` : '아지트';
 }
-function toTitle() { titleStart = performance.now() / 1000; state = 'title'; G = null; setHud(false); refreshTitle(); show('#ovTitle'); }
+function toTitle() { dailyRules=false; titleStart = performance.now() / 1000; state = 'title'; G = null; setHud(false); refreshTitle(); show('#ovTitle'); }
 
 function refreshPrep() {
+  const daily=GN.WALK.daily(), isDaily=walkMode==='daily';
+  for (const b of document.querySelectorAll('[data-walk]')) {
+    const active=b.dataset.walk===walkMode;
+    b.classList.toggle('sel',active); b.setAttribute('aria-pressed',String(active));
+  }
+  const preview=$('#walkPortrait'); preview.hidden=!isDaily; preview.textContent='';
+  if (isDaily) preview.append(mkCat(daily.cat,54),mkIcon(CATS[daily.cat].weapon,36),mkIcon(daily.extra,36),mkIcon(SKILLS[daily.skill].icon,36));
+  $('#walkInfo').textContent=isDaily ?
+    daily.date+' · 한국 시간 자정 갱신 · 골목길 5분\n'+CATS[daily.cat].name+' · '+SKILLS[daily.skill].name+' · '+WEAPONS[daily.extra].name+
+    '\n공통 단련 · 동행과 아지트 효과 제외\n5분 생존 시 첫 승리 동전 100개 · 일반 보상과 구조 기록 제외\n처치 1점 · 보스 500점 · 구조 100점 · 영역 200점 · 승리 2,000점\n'+GN.WALK.missions[daily.goal]+' +1,000점 · 오늘 최고 '+num(save.dailyBest?.key===daily.key?save.dailyBest.points:0)+'점' :
+    walkMode==='quick'?'체력 +30 · 공격력 +12% · 분신술 기본 적용 · 경험치 3.5배\n무기 2개 · 부활 1회 이상 · 5분 생존하면 성공':'20분 동안 동네를 지키고 마지막 대왕을 물리치세요.';
+  $('#walkSetup').hidden=isDaily;
+  $('#btnStart').textContent=isDaily?'도전 시작':'출발!';
   const box = $('#cats'); box.textContent = '';
   for (const id of Object.keys(CATS)) {
     const owned = save.cats.includes(id), b = el('button', 'catcard' + (save.cat === id ? ' sel' : '') + (owned ? '' : ' locked')); b.type = 'button';
@@ -2079,12 +2217,17 @@ function refreshPrep() {
   const sb = $('#stages'); sb.textContent = '';
   for (const sid of Object.keys(STAGES)) {
     const S = STAGES[sid], ok = unlocked('stage', sid), b = el('button', 'stagebtn' + (save.stage === sid ? ' sel' : '')); b.type = 'button'; b.disabled = !ok;
-    b.appendChild(el('strong', '', S.name)); b.appendChild(el('small', '', ok ? (save.stats.best[sid] ? '최고 ' + fmtTime(save.stats.best[sid]) + (save.stats.clears[sid] ? ' · 클리어' : '') : S.desc) : '조건: ' + LOCK.stage[sid].desc));
+    if (walkMode==='quick') {
+      const best=save.shortBest[sid];
+      b.appendChild(el('strong','',S.name)); b.appendChild(el('small','',!ok?LOCK.stage[sid].desc:best?(best.won?'산책 성공 · ':'최고 ')+fmtTime(best.t):S.desc));
+    } else {
+      b.appendChild(el('strong', '', S.name)); b.appendChild(el('small', '', ok ? (save.stats.best[sid] ? '최고 ' + fmtTime(save.stats.best[sid]) + (save.stats.clears[sid] ? ' · 클리어' : '') : S.desc) : '조건: ' + LOCK.stage[sid].desc));
+    }
     b.addEventListener('click', () => { save.stage = sid; writeSave(); refreshPrep(); }); sb.appendChild(b);
   }
   const cp = save.home.cats.find(c => c.uid === save.home.companion), cl = $('#compLine');
-  cl.hidden = !save.home.cats.length; cl.textContent = cp ? `함께 나갈 고양이: ${cp.name} (${CATS[cp.breed].name}, ${'★'.repeat(bondStars(cp.bond))}) · 아지트에서 바꿀 수 있어요` : '아지트에서 고양이 한 마리를 골라 함께 나갈 수 있어요';
-  const eb = $('#btnEndless'), canEndless = save.flags.endless || save.unlockAll; eb.hidden = !canEndless; eb.textContent = save.endless ? '무한 모드: 켜짐' : '무한 모드: 꺼짐';
+  cl.hidden = !save.home.cats.length; cl.textContent = cp ? `함께 나갈 고양이: ${cp.name} (${MOODS[moodId(cp)][0]} · ${MOODS[moodId(cp)][1]}, ${'★'.repeat(bondStars(cp.bond))}) · 아지트에서 바꿀 수 있어요` : '아지트에서 고양이 한 마리를 골라 함께 나갈 수 있어요';
+  const eb = $('#btnEndless'), canEndless = save.flags.endless || save.unlockAll; eb.hidden = !canEndless || walkMode!=='classic'; eb.textContent = save.endless ? '무한 모드: 켜짐' : '무한 모드: 꺼짐';
   $('#wallet3').textContent = num(save.coins);
 }
 let prepCat = 'cheese';
@@ -2136,13 +2279,14 @@ const STAT_MODES = [
   { id: 'crit', icon: 'fang', name: '고양이 각성: 날렵함', desc: '치명타 확률 +4%, 이동속도 +3%', apply: p => { p.bonusCrit += 0.04; p.bonusSpd += 0.03; } },
 ];
 function rollChoices() {
+  const random=G.choicesRng || Math.random;
   const p = G.p, pool = [];
-  for (const id of Object.keys(WEAPONS)) { if (G.banned[id] || !unlocked('w', id)) continue; const w = p.weapons.find(x => x.id === id); if (w) { if (!w.evo && w.lv < WMAX) pool.push({ kind: 'w', id, wt: 3 }); } else if (p.weapons.length < MAXW) pool.push({ kind: 'w', id, wt: 2 }); }
-  for (const id of Object.keys(PASSIVES)) { if (G.banned[id] || !unlocked('p', id)) continue; const s = p.passives.find(x => x.id === id); if (s) { if (s.lv < PASSIVES[id].max) pool.push({ kind: 'p', id, wt: 3 }); } else if (p.passives.length < MAXP) pool.push({ kind: 'p', id, wt: 2 }); }
-  const n = 3 + (Math.random() < Math.min(0.6, (p.luck - 1) * 0.6) ? 1 : 0), out = [];
-  while (out.length < n && pool.length) { let r = rand(pool.reduce((s, c) => s + c.wt, 0)), i = 0; for (; i < pool.length - 1; i++) { r -= pool[i].wt; if (r <= 0) break; } out.push(pool.splice(i, 1)[0]); }
+  for (const id of Object.keys(WEAPONS)) { if (G.banned[id] || !G.daily && !unlocked('w', id)) continue; const w = p.weapons.find(x => x.id === id); if (w) { if (!w.evo && w.lv < WMAX) pool.push({ kind: 'w', id, wt: 3 }); } else if (p.weapons.length < MAXW) pool.push({ kind: 'w', id, wt: 2 }); }
+  for (const id of Object.keys(PASSIVES)) { if (G.banned[id] || !G.daily && !unlocked('p', id)) continue; const s = p.passives.find(x => x.id === id); if (s) { if (s.lv < PASSIVES[id].max) pool.push({ kind: 'p', id, wt: 3 }); } else if (p.passives.length < MAXP) pool.push({ kind: 'p', id, wt: 2 }); }
+  const n = 3 + (random() < Math.min(0.6, (p.luck - 1) * 0.6) ? 1 : 0), out = [];
+  while (out.length < n && pool.length) { let r = random()*(pool.reduce((s, c) => s + c.wt, 0)), i = 0; for (; i < pool.length - 1; i++) { r -= pool[i].wt; if (r <= 0) break; } out.push(pool.splice(i, 1)[0]); }
   if (out.length < 3) {
-    const maxed = p.weapons.filter(w => w.evo || w.lv >= WMAX).slice().sort(() => Math.random() - 0.5);
+    const maxed = p.weapons.filter(w => w.evo || w.lv >= WMAX).slice().sort(() => random() - 0.5);
     let addedLb = 0;
     for (const w of maxed) {
       if (out.length >= 3 || addedLb >= 2) break;
@@ -2276,7 +2420,7 @@ function openBox() {
   const bl = 1 + 0.25 * shopLv('boxLuck'), r = Math.random(), n = r < 0.04 * p.luck * bl ? 5 : r < 0.26 * p.luck * bl ? 3 : 1;
   for (let i = 0; i < n; i++) {
     const evo = p.weapons.find(w => !w.evo && w.lv >= WMAX && plv(WEAPONS[w.id].evo.needs) > 0);
-    if (evo) { evo.evo = true; evo.t = 0; save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ weapon:evo, icon: evo.id === 'tuna' ? 'goldtuna' : evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
+    if (evo) { evo.evo = true; evo.t = 0; if (!G.daily) save.stats.evolved[evo.id] = true; G.log.evo.push([Math.round(G.t), evo.id]); items.push({ weapon:evo, icon: evo.id === 'tuna' ? 'goldtuna' : evo.id, name: WEAPONS[evo.id].evo.name, desc: '진화! ' + WEAPONS[evo.id].evo.desc, evo: true }); continue; }
     const ups = [...p.weapons.filter(w => !w.evo && w.lv < WMAX).map(w => ({ w })), ...p.passives.filter(s => s.lv < PASSIVES[s.id].max).map(s => ({ s }))];
     if (ups.length) { const u = pick(ups); if (u.w) { u.w.lv++; items.push({ icon: u.w.id, name: WEAPONS[u.w.id].name, desc: `Lv ${u.w.lv}로 강화` }); } else { u.s.lv++; items.push({ icon: u.s.id, name: PASSIVES[u.s.id].name, desc: `Lv ${u.s.lv}로 강화` }); } }
     else {
@@ -2310,7 +2454,7 @@ function openBox() {
       box.appendChild(group); continue;
     }
     const rw = el('div', 'item' + (it.evo ? ' evorow' : '')); rw.appendChild(mkIcon(it.icon, 40)); const m = el('div'); m.appendChild(el('div', 'nm', it.name)); m.appendChild(el('div', 'ds', it.desc)); rw.appendChild(m); box.appendChild(rw); }
-  $('#boxText').textContent = `동전 +${num(bonus * p.greed * GN.COIN_MUL)}`;
+  $('#boxText').textContent = G.daily?'오늘의 골목 · 도전 전용 장비':`동전 +${num(bonus * p.greed * GN.COIN_MUL)}`;
   show('#ovBox'); box.scrollTop=0;
 }
 
@@ -2344,8 +2488,11 @@ function pause() {
   const sg = $('#statGrid'); sg.textContent = '';
   for (const [l, v] of [['체력', `${Math.ceil(p.hp)}/${p.maxHp}`], ['공격력', pc(p.might)], ['방어', p.armor], ['재생', p.regen.toFixed(1)], ['쿨다운', pc(p.cdMul)], ['범위', pc(p.area)], ['투사체 속도', pc(p.pspeed)], ['지속시간', pc(p.dur)], ['개수', '+' + p.amount], ['이동속도', pc(p.spd / 150)], ['행운', pc(p.luck)], ['부활', G.revTotal - G.revUsed]]) { const d = el('div'); d.appendChild(el('span', '', l)); d.appendChild(el('b', '', v)); sg.appendChild(d); }
   const list = $('#buildList'); buildRows(list);
+
   const guide = el('div','streetGuide');
   const lines = el('div');
+  if (G.short) lines.appendChild(el('div','nm','5분 생존 · 대왕 1:30 / 3:00 / 4:15'));
+  if (G.daily) lines.appendChild(el('div','ev',GN.WALK.missions[G.daily.goal]+(GN.WALK.score(G).met?' 달성':' 진행 중')+' · '+num(GN.WALK.score(G).points)+'점'));
   lines.appendChild(el('div','nm','무리 시너지 · 우다다 ' + G.street.stats.dashes + '회'));
   lines.appendChild(el('div','ds','돌진이나 탄환을 움직이며 스치면 반격과 1.4초 가속 · 재사용 7초'));
   if (G.street.event) lines.appendChild(el('div','ev',G.street.event.info.name+' · '+G.street.event.info.reward));
@@ -2355,23 +2502,46 @@ function pause() {
   GN.PLACES.forEach((d,i)=> {
     const owned=G.street.places[i]?.owned;
     const wait=i===1 && owned && G.t<G.street.shieldReady ? ' ('+Math.ceil(G.street.shieldReady-G.t)+'초)' : '';
-    lines.appendChild(el('div',owned?'ev':'ds',(owned?'✓ ':fmtTime(d.at)+' ')+d.name+' · '+d.effect+wait));
+    lines.appendChild(el('div',owned?'ev':'ds',(owned?'✓ ':fmtTime(G.short?GN.WALK.places[i]:d.at)+' ')+d.name+' · '+d.effect+wait));
   });
   guide.appendChild(lines); list.prepend(guide); list.scrollTop = 0; limitLabel(); muteLabel(); show('#ovPause');
 }
 function resume() { state = 'play'; show(null); last = performance.now(); const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
 function finish() {
   if (G.dev) { devFinish(); return; }
+  if (G.short) G.t=Math.min(G.t,300);
   sendRun(G.won ? 'win' : G.quit ? 'quit' : 'dead');
-  state = 'over'; const won = G.won, S = save.stats, gain = Math.floor(G.coins) + (won ? 200 : 0), sid = G.stageId;
-  S.best[sid] = Math.max(S.best[sid] || 0, G.t); S.bestLv[sid] = Math.max(S.bestLv[sid] || 0, G.level); S.runs++;
+  dailyRules=false;
+  if (G.daily) {
+    state='over';
+    const score=GN.WALK.score(G), d=G.daily, old=save.dailyBest?.key===d.key?save.dailyBest:null;
+    const bonus=G.won&&!old?.won?100:0;
+    if (!G.quit) {
+      save.dailyBest={key:d.key,points:Math.max(old?.points||0,score.points),won:G.won||!!old?.won};
+      save.coins+=bonus; writeSave();
+    }
+    $('#endTitle').textContent=G.quit?'도전 중단':G.won?'오늘의 골목 정복!':'오늘의 골목';
+    $('#endSub').textContent=G.quit?'중단한 도전은 기록하지 않아요.':num(score.points)+'점 · 오늘 최고 '+num(save.dailyBest.points)+'점'+(bonus?' · 첫 승리 동전 +100':'');
+    $('#streetFacts').textContent=fmtTime(G.t)+' · 처치 '+num(G.kills)+' · 보스 '+G.bossKills+' · 구조 '+G.rescueCount+' · 영역 '+G.street.stats.places+'/3';
+    $('#endHome').textContent=GN.WALK.missions[d.goal]+(score.met?' 달성! +1,000점':' 미달성');
+    for (const id of ['endFacts','endAch','endCats','endDmg']) $('#'+id).textContent='';
+    setHud(false); show('#ovEnd'); return;
+  }
+  state = 'over'; const won = G.won, S = save.stats, gain = Math.floor(G.coins) + (won ? (G.short?60:200) : 0), sid = G.stageId;
+  if (G.short) {
+    const old=save.shortBest[sid];
+    if (!G.quit && (!old || (won && (!old.won || G.t<old.t)) || (!won&&!old.won&&G.t>old.t))) save.shortBest[sid]={won,t:G.t};
+  } else {
+    S.best[sid] = Math.max(S.best[sid] || 0, G.t); S.bestLv[sid] = Math.max(S.bestLv[sid] || 0, G.level);
+  }
+  S.runs++;
   if (!won && !G.quit) S.deaths++;
   const settled = settleHome();
   checkAchs();
   S.kills += G.kills; S.coins += G.earned; S.boxes += G.boxes; S.bossKills += G.bossKills; S.rescues = (S.rescues || 0) + G.rescueCount; G.merged = true;
   save.coins += gain; writeSave(); if (won) sfx('win');
-  $('#endTitle').textContent = won ? `${G.stage.name}의 왕이 되었다!` : G.cleared ? '무한 모드 종료' : '골목은 험하다';
-  $('#endSub').textContent = won ? `20분을 버티고 ${ENEMIES[G.stage.boss].name}을 물리쳤습니다. 클리어 보너스 동전 200개를 받았습니다.` : `${G.stage.name}에서 ${fmtTime(G.t)}까지 버텼습니다. 모은 동전으로 단련하고 다시 도전하세요.`;
+  $('#endTitle').textContent = won ? G.short?'5분 산책 성공!':`${G.stage.name}의 왕이 되었다!` : G.cleared ? '무한 모드 종료' : '골목은 험하다';
+  $('#endSub').textContent = won ? G.short?`5분 동안 살아남았어요! 대왕 ${G.bossKills}마리 격파 · 생존 보너스 동전 60개`:`20분을 버티고 ${ENEMIES[G.stage.boss].name}을 물리쳤습니다. 클리어 보너스 동전 200개를 받았습니다.` : `${G.stage.name}에서 ${fmtTime(G.t)}까지 버텼습니다. 모은 동전으로 단련하고 다시 도전하세요.`;
   const st = G.street.stats;
   $('#streetFacts').textContent = `영역 ${st.places}/3 · 최대 시너지 ${st.teamMax}종 · 우다다 ${st.dashes}회 · 사건 ${st.completed}/${st.events} · 자동 강화 ${st.auto}회`;
   const facts = $('#endFacts'); facts.textContent = '';
@@ -2397,7 +2567,7 @@ function setHud(on) { $('#hud').hidden = !on; $('#skillWrap').hidden = !on; }
 function startRun() {
   if (!save.cats.includes(save.cat)) save.cat = 'cheese'; if (!unlocked('stage', save.stage)) save.stage = 'alley';
   initAudio(); if (AC && AC.state === 'suspended') AC.resume();
-  newRun(); renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); speedLabel(); resume();
+  newRun(walkMode); renderSlots(); for (const k in hudCache) delete hudCache[k]; drawSkillIcon(); setHud(true); updateHud(); speedLabel(); resume();
 }
 /* ───────── developer mode: a boss practice range ─────────
    Opened by tapping the title five times (or #dev in the address) and entering the developer passcode once per device.
@@ -2628,10 +2798,13 @@ $('#loginForm').addEventListener('submit', async e => {
 on('#btnPrepBack', toTitle); on('#btnStart', startRun);
 function limitLabel() { $('#btnLimit').textContent = '자동 한계 돌파 '+(save.autoLimit ? '켜짐':'꺼짐'); }
 on('#btnLimit', () => { save.autoLimit = !save.autoLimit; limitLabel(); writeSave(); });
+for (const b of document.querySelectorAll('[data-walk]')) b.addEventListener('click',()=>{
+  walkMode=b.dataset.walk; refreshPrep();
+});
 on('#btnEndless', () => { save.endless = !save.endless; writeSave(); refreshPrep(); });
 on('#btnShop', () => { state = 'menu'; refreshShop(); show('#ovShop'); }); on('#btnShopBack', toTitle); on('#btnRefund', refundShop);
 on('#btnBook', () => { state = 'menu'; refreshBook(); show('#ovBook'); }); on('#btnBookBack', toTitle);
-on('#btnHideout', () => { homeSel = null; openHome(); }); on('#btnHomeBack', toTitle);
+on('#btnHideout', () => { homeTab=(save.home.mail||[]).some(l=>!l.read)?'a':'c'; homeSel = null; openHome(); }); on('#btnHomeBack', toTitle);
 for (const k of ['c', 'f', 'a']) on('#tabH' + k.toUpperCase(), () => { homeTab = k; refreshHome(); });
 on('#btnAdoptOk', confirmAdopt); on('#roomIn', () => { homeRoom = 'in'; refreshHome(); }); on('#roomOut', () => { homeRoom = 'out'; refreshHome(); }); on('#btnAdoptNo', () => { adoptCat = null; openHome(); });
 $('#roomCv').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(), uid = GN.room.hit(roomCats(), save.home.furn, (e.clientX - r.left) / r.width * GN.room.VW, (e.clientY - r.top) / r.height * GN.room.VH, homeRoom);

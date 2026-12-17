@@ -253,7 +253,7 @@ function layout(cats, furn, which) {
   return cats.map((cat, i) => ({ cat, spot: open[i % open.length], face: (cat.uid * 7) % 3 ? 1 : -1 }));
 }
 const pops = [];
-function pop(uid) { pops.push({ uid, t: 0 }); }
+function pop(uid,play=false) { pops.push({ uid,play,t:0 }); }
 
 const roomBackdrops = new Map();
 function drawBackdrop(c, which) {
@@ -309,7 +309,10 @@ function draw(c, cats, furn, t, sel, dt, which = 'in') {
     p.t += dt || 0.016; const at = L.find(l => l.cat.uid === p.uid); if (!at) { p.t = 9; continue; }
     const q = p.t / 1.1, travel = REDUCED_MOTION.matches ? 0 : q;
     c.globalAlpha = Math.max(0, 1 - q);
-    heart(c, at.spot.x + 4, at.spot.y - 30 - travel * 26, 6 + travel * 3);
+    if (p.play) {
+      const x=at.spot.x+Math.cos(travel*10)*24, y=at.spot.y+7-18*Math.abs(Math.sin(travel*10));
+      c.save(); c.translate(x,y); c.rotate(travel*12); c.scale(0.55,0.55); GN.art.icon(c,'yarn'); c.restore();
+    } else heart(c, at.spot.x + 4, at.spot.y - 30 - travel * 26, 6 + travel * 3);
     c.globalAlpha = 1;
   }
   for (let i = pops.length - 1; i >= 0; i--) if (pops[i].t > 1.1) pops.splice(i, 1);
