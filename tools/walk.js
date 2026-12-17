@@ -26,7 +26,7 @@ const {loadGame}=require('./page');
       ok(!s.stats.clears.alley && !s.stats.best.alley && s.shortBest.alley.won,'separate best');
       const cat=H.cats[0];
       ok(cat.memory.stage==='alley' && Number.isInteger(cat.mood),'new memory');
-      g.openHome();click('#tabHC');click('.catStory button');click('.catStory button:last-child');
+      g.openHome();click('#tabHC');click('.catStory button');click('.catStory button:nth-child(2)');
       ok(cat.bond===1 && cat.memory.plays===1,'interaction cap');
       H.companion=cat.uid;
       for(let i=0;i<6;i++){

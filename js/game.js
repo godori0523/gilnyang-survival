@@ -554,7 +554,7 @@ function kill(e) {
   if (T.boss) {
     G.bossKills++; G.shake = 16; sfx('boom'); drop('box', e.x, e.y); drop('bag', e.x + 20, e.y, 50); drop('churu', e.x - 20, e.y);
     if (!G.short && G.bossN >= 3 && !G.cleared) { G.cleared = true; save.stats.clears[G.stageId] = (save.stats.clears[G.stageId] || 0) + 1; }
-    if (e.final) { G.won = true; G.endT = G.t + 1.8; for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; }
+    if (e.final) { G.photo=snapshot(cv); G.won = true; G.endT = G.t + 1.8; for (const o of G.enemies) if (!o.dead && o !== e) o.dead = true; }
     else banner(T.name + ' 격파!');
     return;
   }
@@ -582,7 +582,7 @@ function hurtPlayer(d, src) {
     G.revUsed++; p.hp = p.maxHp * 0.5; p.inv = 2.5; banner('아홉 목숨! 다시 일어났다'); sfx('box');
     forNear(p.x, p.y, 240, e => { if (Math.hypot(e.x - p.x, e.y - p.y) < 240) hurt(e, e.heavy ? 150 : 9999, 'hiss'); });
     G.fx.push({ type: 'ring', x: p.x, y: p.y, r: 240, t: 0, life: 0.5, col: COL.salmon });
-  } else { p.hp = 0; G.endT = G.t + 1.0; G.won = false; G.log.killer = src || null; sfx('lose'); }
+  } else { G.photo=snapshot(cv); p.hp = 0; G.endT = G.t + 1.0; G.won = false; G.log.killer = src || null; sfx('lose'); }
 }
 const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
@@ -2103,6 +2103,7 @@ function refreshHome() {
       history.appendChild(el('div','ds',memories(cat)));
       const row=el('div','row');
       row.append(btn('쓰다듬기','',()=>interact(cat,false)),btn('털실 놀이','',()=>interact(cat,true)));
+      row.appendChild(btn('사진 공유','share',()=>shareCat(cat)));
       history.appendChild(row); r.appendChild(history); box.appendChild(r);
     }
   } else if (homeTab === 'f') {
@@ -2128,13 +2129,13 @@ function refreshHome() {
       box.appendChild(card);
     }
     const grid = el('div', 'catgrid'); box.appendChild(grid);
-    for (const a of [...H.adopted].reverse()) { const card = el('div', 'catcell ok'); card.appendChild(mkCat(a.breed, 28)); card.appendChild(el('b', '', a.name)); card.appendChild(el('span', '', `${a.family}네 가족`)); card.appendChild(el('span','',MOODS[moodId(a)][0])); card.appendChild(el('span','',memories(a))); grid.appendChild(card); }
+    for (const a of [...H.adopted].reverse()) { const card = el('div', 'catcell ok'); card.appendChild(mkCat(a.breed, 28)); card.appendChild(el('b', '', a.name)); card.appendChild(el('span', '', `${a.family}네 가족`)); card.appendChild(el('span','',MOODS[moodId(a)][0])); card.appendChild(el('span','',memories(a))); card.appendChild(btn('공유','share',()=>shareCat(a,a.family))); grid.appendChild(card); }
   }
 }
 /* adoption: ask first, then celebrate */
 let adoptCat = null, adoptFam = '', adoptDone = false;
 function openAdopt(cat) {
-  adoptCat = cat; adoptFam = pick(GN.FAMILIES); adoptDone = false;
+  adoptCat = cat; adoptFam = pick(GN.FAMILIES); adoptDone = false; $('#btnAdoptShare').hidden=true;
   $('#adoptTitle').textContent = '입양 보낼까요?';
   $('#adoptText').textContent = `${jo(cat.name, '를', '을')} ${adoptFam}네 가족에게 보낼까요? 동행은 끝나지만 앨범에 추억이 남아요. 편지를 보내거나 위험할 때 찾아올 수도 있어요.`;
   $('#btnAdoptOk').textContent = '입양 보내기'; $('#btnAdoptNo').hidden = false; show('#ovAdopt');
@@ -2144,7 +2145,7 @@ function confirmAdopt() {
   if (adoptDone) { adoptCat = null; homeTab = 'a'; openHome(); return; }
   H.cats = H.cats.filter(c => c.uid !== cat.uid); if (H.companion === cat.uid) H.companion = null;
   H.adopted.push({ mood:moodId(cat),memory:cat.memory,breed: cat.breed, name: cat.name, family: adoptFam, run: save.stats.runs });
-  save.coins += GN.ADOPT_REWARD; adoptDone = true; writeSave(); checkAchs(); initAudio(); sfx('win');
+  save.coins += GN.ADOPT_REWARD; adoptDone = true; $('#btnAdoptShare').hidden=false; writeSave(); checkAchs(); initAudio(); sfx('win');
   $('#adoptTitle').textContent = '새 가족이 생겼어요!';
   $('#adoptText').textContent = `${jo(cat.name, '가', '이')} ${adoptFam}네 가족이 되었어요. 고마움의 표시로 동전 ${GN.ADOPT_REWARD}개를 받았어요.`;
   $('#btnAdoptOk').textContent = `잘 가, ${cat.name}!`; $('#btnAdoptNo').hidden = true; padDefault();
@@ -2483,8 +2484,32 @@ function buildRows(box) {
   }
   for (const m of G.squad) { const r = el('div', 'item'); r.appendChild(mkCat(m.breed, 28)); const d = el('div'); d.appendChild(nameEl(m.name, 'ally')); d.appendChild(el('div', 'ds', `${CATS[m.breed].name} · ${allyRole(m.breed)} · ${ALLY[m.breed].desc}`)); r.appendChild(d); r.appendChild(el('span', 'num', m.stars > 1 ? '★'.repeat(m.stars) : '')); box.appendChild(r); }
 }
+// Freeze only the game canvas. Account controls and other overlays stay private.
+function snapshot(source) {
+  const photo=document.createElement('canvas');
+  const ratio=Math.min(1,2048/Math.max(source.width,source.height));
+  photo.width=Math.round(source.width*ratio); photo.height=Math.round(source.height*ratio);
+  photo.getContext('2d').drawImage(source,0,0,photo.width,photo.height);
+  return photo;
+}
+function shareRun() {
+  const mode=G.daily?'오늘의 골목 · '+G.daily.date:G.short?'5분 산책':G.endless?'무한 모드':'골목 탐험';
+  const result=state==='pause'?'모험 중':G.quit?'도전 중단':G.won?'성공!':'생존';
+  const best=G.p.weapons.find(w=>w.evo)||G.p.weapons[0];
+  const detail=G.daily&&!G.quit?num(GN.WALK.score(G).points)+'점':'구조 '+G.rescueCount+'마리';
+  GN.share({photo:G.photo,tag:mode,title:fmtTime(G.t)+' '+result,
+    note:[G.stage.name,CATS[G.catId].name,wname(best)].join(' · '),
+    detail:'Lv.'+G.level+'   /   처치 '+num(G.kills)+'   /   '+detail,
+    suffix:G.daily?'#daily':G.short?'#quick':'',call:G.daily?'오늘의 골목에 도전해 봐!':'너는 얼마나 버틸 수 있어?'});
+}
+function shareCat(cat,family) {
+  GN.share({breed:cat.breed,family,tag:family?'입양 앨범':'우리 아지트',
+    title:family?cat.name+'의 새 가족':cat.name+' 소개서',
+    note:MOODS[moodId(cat)][0]+' · '+CATS[cat.breed].name,
+    detail:family?family+'네 가족이 됐어요!':memories(cat).split(' / ')[0]});
+}
 function pause() {
-  if (state !== 'play') return; state = 'pause'; const p = G.p, pc = v => Math.round(v * 100) + '%';
+  if (state !== 'play') return; G.photo=snapshot(cv); state = 'pause'; const p = G.p, pc = v => Math.round(v * 100) + '%';
   const sg = $('#statGrid'); sg.textContent = '';
   for (const [l, v] of [['체력', `${Math.ceil(p.hp)}/${p.maxHp}`], ['공격력', pc(p.might)], ['방어', p.armor], ['재생', p.regen.toFixed(1)], ['쿨다운', pc(p.cdMul)], ['범위', pc(p.area)], ['투사체 속도', pc(p.pspeed)], ['지속시간', pc(p.dur)], ['개수', '+' + p.amount], ['이동속도', pc(p.spd / 150)], ['행운', pc(p.luck)], ['부활', G.revTotal - G.revUsed]]) { const d = el('div'); d.appendChild(el('span', '', l)); d.appendChild(el('b', '', v)); sg.appendChild(d); }
   const list = $('#buildList'); buildRows(list);
@@ -2506,9 +2531,11 @@ function pause() {
   });
   guide.appendChild(lines); list.prepend(guide); list.scrollTop = 0; limitLabel(); muteLabel(); show('#ovPause');
 }
-function resume() { state = 'play'; show(null); last = performance.now(); const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
+function resume() { G.photo=null; state = 'play'; show(null); last = performance.now(); const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
 function finish() {
   if (G.dev) { devFinish(); return; }
+  if (!G.photo) G.photo=snapshot(cv);
+  $('#btnRecord').textContent=G.quit?'마지막 장면 공유':G.daily?'오늘의 골목 기록 공유':'친구에게 기록 공유';
   if (G.short) G.t=Math.min(G.t,300);
   sendRun(G.won ? 'win' : G.quit ? 'quit' : 'dead');
   dailyRules=false;
@@ -2660,7 +2687,7 @@ function toggleMute() { save.mute = !save.mute; writeSave(); muteLabel(); }
 
 /* ───────── input ───────── */
 window.addEventListener('keydown', e => {
-  if (e.repeat) return;
+  if (e.repeat || $('#shareDialog').open) return;
   if (state === 'play') { if (e.code === 'Escape' || e.code === 'KeyP') { pause(); return; } if (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'KeyK') { e.preventDefault(); useSkill(); return; } if (e.code === 'KeyF') { cycleSpeed(); return; } if (e.code.startsWith('Arrow')) e.preventDefault(); input.keys.add(e.code); }
   else if (state === 'pause') { if (e.code === 'Escape' || e.code === 'KeyP') resume(); }
   else if (state === 'levelup') { const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code]; if (n !== undefined) pickChoice(n); }
@@ -2685,11 +2712,11 @@ function padRumble(ms, mag) {
   try { const v = pads()[0] && pads()[0].vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: mag, weakMagnitude: mag * 0.6 }).catch(() => {}); } catch (e) { /* no rumble */ }
 }
 function setPadMode(on) { if (PAD.on === on) return; PAD.on = on; document.body.classList.toggle('pad', on); }
-function curOverlay() { for (const o of OV) { const e = $(o); if (!e.hidden) return e; } return null; }
+function curOverlay() { if ($('#shareDialog').open) return $('#shareDialog'); for (const o of OV) { const e = $(o); if (!e.hidden) return e; } return null; }
 function focusables(ov) { return ov ? [...ov.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null) : []; }
 function padFocus(el) { if (!el) return; el.focus(); PAD.idx = focusables(curOverlay()).indexOf(el); }
 const PAD_DEFAULT = { ovTitle: '#btnPlay', ovPrep: '#btnStart', ovShop: '#shopList button', ovBook: '#tabW', ovAch: '#btnAchBack', ovHome: '#homeList button', ovAdopt: '#btnAdoptOk', ovLevel: '#choices .choice', ovBox: '#btnBox', ovPause: '#btnResume', ovEnd: '#btnAgain' };
-const PAD_BACK = { ovLogin: '#btnLoginBack', ovDevGate: '#btnDevGateBack', ovDev: '#btnDevBack', ovHome: '#btnHomeBack', ovAdopt: '#btnAdoptNo', ovPrep: '#btnPrepBack', ovShop: '#btnShopBack', ovBook: '#btnBookBack', ovAch: '#btnAchBack', ovPause: '#btnResume', ovBox: '#btnBox', ovEnd: '#btnHome' };
+const PAD_BACK = { shareDialog:'#shareClose', ovLogin: '#btnLoginBack', ovDevGate: '#btnDevGateBack', ovDev: '#btnDevBack', ovHome: '#btnHomeBack', ovAdopt: '#btnAdoptNo', ovPrep: '#btnPrepBack', ovShop: '#btnShopBack', ovBook: '#btnBookBack', ovAch: '#btnAchBack', ovPause: '#btnResume', ovBox: '#btnBox', ovEnd: '#btnHome' };
 const PAD_START = { ovTitle: '#btnPlay', ovPrep: '#btnStart', ovPause: '#btnResume', ovBox: '#btnBox', ovEnd: '#btnAgain' };
 function padDefault() {
   const ov = curOverlay(), list = focusables(ov); if (!list.length) return;
@@ -2759,6 +2786,19 @@ window.addEventListener('keydown', () => setPadMode(false), true);
 
 const on = (id, fn) => $(id).addEventListener('click', fn);
 $('#btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); useSkill(); });
+on('#btnInvite',()=>GN.share({breed:save.cat,tag:'골목 초대장',title:'우리 동네를 지켜 줘!',
+  note:'길냥이를 모으고 대왕을 물리쳐 봐',detail:'설치 없이 바로 플레이',call:'같이 한 판 할래?'}));
+on('#btnRoomShare',()=>{
+  // Render at card resolution even on a small phone.
+  const photo=document.createElement('canvas'), c=photo.getContext('2d');
+  photo.width=GN.room.VW*2; photo.height=GN.room.VH*2; c.scale(2,2);
+  GN.room.draw(c,roomCats(),save.home.furn,performance.now()/1000,homeSel,0,homeRoom);
+  GN.share({photo,room:true,tag:'우리 아지트',
+  title:homeRoom==='in'?'우리 집 거실':'우리 집 마당',note:'함께 사는 길냥이 '+save.home.cats.length+'마리',
+  detail:save.home.adopted.length?'새 가족을 만난 친구 '+save.home.adopted.length+'마리':'길냥이들의 포근한 쉼터'});
+});
+on('#btnAdoptShare',()=>shareCat(adoptCat,adoptFam));
+on('#btnScene',shareRun); on('#btnRecord',shareRun);
 on('#btnPlay', () => { state = 'menu'; prepCat = save.cat; refreshPrep(); show('#ovPrep'); });
 on('#btnAcct', () => {
   if (!acct.token) { $('#loginErr').hidden = true; $('#loginPw').value = ''; show('#ovLogin'); setTimeout(() => $('#loginId').focus(), 50); return; }
@@ -2838,6 +2878,9 @@ function frame(now) {
 async function start() {
   await Promise.allSettled([$('#cheeseSheet').decode(), $('#catSheet').decode()]);
   loadSave(); resize(); toTitle(); initAcct();
+  if (['#quick','#daily'].includes(location.hash)) {
+    walkMode=location.hash.slice(1); $('#btnPlay').click();
+  }
   if (location.hash === '#dev') devGate();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const k in icoCache) delete icoCache[k]; }).catch(() => {});
   requestAnimationFrame(frame);

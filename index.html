@@ -287,6 +287,21 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 .statgrid b{font-family:var(--display);font-weight:400;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){#banner.show,.skillbtn.nope{animation-duration:.01s}.xpbar i{transition:none}body.pad .choice:focus{transform:none}}
 </style>
+<style>
+#shareDialog{margin:auto;padding:0;width:min(94vw,430px);max-height:94dvh;background:var(--paper);color:var(--ink);border:3px solid;border-radius:20px;overscroll-behavior:contain}
+#shareDialog::backdrop{background:#211724bd}
+#shareDialog .panel{border:0;box-shadow:none;padding:16px;gap:13px}
+#shareDialog .row{align-items:center}
+#shareDialog h2{flex:1;text-align:left;font-size:22px}
+#shareDialog #shareClose{flex:0 0 auto}
+#sharePreview{height:clamp(170px,47dvh,495px);width:100%;object-fit:contain;-webkit-user-select:auto;user-select:auto}
+#shareDialog [aria-pressed=true],.btn.share{background:var(--mint)}
+#shareLink{width:100%;font-size:16px;user-select:text;-webkit-user-select:text}
+#shareStatus{font-size:13px;word-break:keep-all}
+#ovEnd .panel{max-height:calc(100dvh - 44px);overflow:auto}
+.catStory .row .btn{flex-basis:76px;padding-inline:4px}
+.catcell .btn{padding-inline:6px}
+</style>
 </head>
 <body>
 <div id="app">
@@ -324,7 +339,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
         <button class="btn" id="btnBook" type="button">도감</button>
         <button class="btn" id="btnAch" type="button">업적</button>
       </div>
-      <div class="row"><button class="btn small" id="btnMute" type="button">소리 켜짐</button><button class="btn small" id="btnDev" type="button" hidden>보스 연습장 (개발자)</button></div>
+      <div class="row"><button class="btn small share" id="btnInvite" type="button">친구 초대</button><button class="btn small" id="btnMute" type="button">소리 켜짐</button><button class="btn small" id="btnDev" type="button" hidden>보스 연습장 (개발자)</button></div>
       <p class="acct" id="acctRow" hidden><span id="acctName">로그인하면 다른 기기에서도 이어서 할 수 있어요</span><button class="btn small" id="btnAcct" type="button">로그인</button></p>
       <p class="wallet">모은 동전 <b id="wallet">0</b> · <span id="best"></span></p>
       <p class="sub statnote" id="statNote" hidden><span id="statText"></span> <button class="linkbtn" id="btnStats" type="button">보내지 않기</button></p>
@@ -468,7 +483,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       </div>
       <div class="list scroll" id="homeList"></div>
       <p class="wallet">모은 동전 <b id="wallet4">0</b></p>
-      <button class="btn" id="btnHomeBack" type="button">돌아가기</button>
+      <div class="row"><button class="btn share" id="btnRoomShare" type="button">아지트 공유</button><button class="btn" id="btnHomeBack" type="button">돌아가기</button></div>
     </div>
   </div>
 
@@ -478,7 +493,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <div class="portrait"><canvas id="adoptCv"></canvas></div>
       <p class="sub" id="adoptText"></p>
       <div class="row">
-        <button class="btn" id="btnAdoptNo" type="button">아직은 아니에요</button>
+        <button class="btn small share" id="btnAdoptShare" type="button">입양 소식 공유</button><button class="btn" id="btnAdoptNo" type="button">아직은 아니에요</button>
         <button class="btn primary" id="btnAdoptOk" type="button">입양 보내기</button>
       </div>
     </div>
@@ -511,7 +526,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <h2>잠깐 쉬는 중</h2>
       <div class="statgrid" id="statGrid"></div>
       <div class="list scroll" id="buildList"></div>
-      <button class="btn small" id="btnLimit" type="button">자동 한계 돌파 켜짐</button>
+      <button class="btn small share" id="btnScene" type="button">지금 장면 공유</button><button class="btn small" id="btnLimit" type="button">자동 한계 돌파 켜짐</button>
       <button class="btn primary" id="btnResume" type="button">계속하기</button>
       <div class="row">
         <button class="btn" id="btnMute2" type="button">소리 켜짐</button>
@@ -526,6 +541,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <p class="sub" id="endSub"></p>
       <div class="facts" id="endFacts"></div>
       <p class="sub" id="streetFacts"></p>
+      <button class="btn share" id="btnRecord" type="button">친구에게 기록 공유</button>
       <div class="list" id="endAch"></div>
       <div class="list" id="endCats"></div>
       <p class="sub" id="endHome"></p>
@@ -538,6 +554,17 @@ body.pad .choice.ban:focus{background:var(--salmon)}
   </div>
 </div>
 
+<dialog id="shareDialog" aria-labelledby="shareHeading">
+  <div class="panel">
+    <div class="row"><h2 id="shareHeading">친구에게 공유하기</h2><button class="btn small" id="shareClose" type="button">닫기</button></div>
+    <div class="row"><button class="btn small" type="button" data-story="no">피드 4:5</button><button class="btn small" type="button" data-story="yes">스토리 9:16</button></div>
+    <img id="sharePreview" alt="공유 사진 미리보기">
+    <button class="btn primary" id="shareSend" type="button">공유하기</button>
+    <div class="row"><button class="btn" id="shareSave" type="button">사진 저장</button><button class="btn" id="shareCopy" type="button">링크 복사</button></div>
+    <input id="shareLink" aria-label="게임 링크" readonly hidden>
+    <p class="sub" id="shareStatus" role="status"></p>
+  </div>
+</dialog>
 <img id="cheeseSheet" hidden alt="" src="assets/cheese-sprites.webp">
 <img id="motionSheet" fetchpriority="low" decoding="async" hidden alt="" src="assets/motion-sprites.webp">
 <img id="catSheet" hidden alt="" src="assets/cat-sprites.webp?v=painted16">
@@ -552,6 +579,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 <script src="js/storybook-vfx.js?v=9ae4d88950"></script>
 <script src="js/district.js?v=505a387122"></script>
 <script src="js/walk.js?v=f12086a5ac"></script>
-<script src="js/game.js?v=e377efc702"></script>
+<script src="js/share.js?v=2e65b41c25"></script>
+<script src="js/game.js?v=164caa9d0b"></script>
 </body>
 </html>
