@@ -293,7 +293,7 @@ function effect(c, f, player, look, inView, animateBody) {
       c.globalAlpha = 1 - q; c.fillStyle = GOLD; c.strokeStyle = INK; c.lineWidth = 1.2;
       star(c, f.x, f.y, f.r * (0.4 + q * 0.52), 4, 0.38); c.fill(); c.stroke(); break;
     case 'shout':
-      c.globalAlpha = 1 - q * q; c.font = `${24 + q * 10}px Jua, sans-serif`;
+      c.globalAlpha = 1 - q * q; c.font = `${24 + q * 10}px GalmuriTitle, sans-serif`;
       c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = INK; c.fillStyle = PAPER;
       c.strokeText(f.text, f.x, f.y - 36 - q * 24); c.fillText(f.text, f.x, f.y - 36 - q * 24); break;
     case 'puff':

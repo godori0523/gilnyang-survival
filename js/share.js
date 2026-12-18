@@ -13,7 +13,7 @@ const codes = {
 };
 function qr(c, suffix, y) {
   const rows = codes[suffix];
-  c.fillStyle = 'white'; c.beginPath(); c.roundRect(780,y,205,205,19); c.fill();
+  c.fillStyle = 'white'; c.beginPath(); c.rect(780,y,205,205); c.fill();
   c.fillStyle = '#251c23';
   rows.forEach((bits,j) => {
     for (let i=0;i<rows.length;i++) if (Math.floor(bits / 2**i)%2) c.fillRect(800+5*(32-i),y+20+j*5,5,5);
@@ -63,8 +63,9 @@ function card(data, story, {value,display,body}) {
   const canvas=document.createElement('canvas'), h=story?1920:1350;
   canvas.width=1080; canvas.height=h;
   const c=canvas.getContext('2d'), ink=value('ink'), muted=value('muted');
+  c.imageSmoothingEnabled=false;
   function box(x,y,w,height,r,color,stroke=0) {
-    c.fillStyle=color; c.beginPath(); c.roundRect(x,y,w,height,r); c.fill();
+    c.fillStyle=color; c.beginPath(); c.rect(x,y,w,height); c.fill();
     if(stroke){c.lineWidth=stroke;c.strokeStyle=ink;c.stroke();}
   }
   function label(text,x,y,size,width,color=ink,family=display) {
@@ -74,12 +75,11 @@ function card(data, story, {value,display,body}) {
     c.fillStyle=color; c.textBaseline='middle'; c.textAlign='center'; c.fillText(text,x,y);
   }
   const top=story?150:0, bottom=h-(story?200:0);
-  const panel=c.createLinearGradient(0,0,1080,h);
-  panel.addColorStop(0,value('panel-start')); panel.addColorStop(.48,value('paper')); panel.addColorStop(1,value('panel-end'));
   box(0,0,1080,h,0,value('road'));
   box(29,45,1022,h-68,55,value('panel-shadow'));
-  box(29,26,1022,h-68,55,panel,7);
-  c.lineWidth=11;c.strokeStyle='#fff8e765';c.beginPath();c.roundRect(39,36,1002,h-88,45);c.stroke();
+  box(20,17,1040,h-50,0,'#ce8f4d',6);
+  box(29,26,1022,h-68,0,value('paper'),7);
+  c.lineWidth=11;c.strokeStyle='#fff8e765';c.beginPath();c.rect(39,36,1002,h-88);c.stroke();
   for(const [x,id] of [[171,'yarn'],[909,'fishbone']]) {
     c.save(); c.translate(x,top+110); c.scale(2.3,2.3); GN.art.icon(c,id); c.restore();
   }
@@ -98,7 +98,7 @@ function card(data, story, {value,display,body}) {
     c.translate(72,start); GN.room.portrait(c,936,height,data.breed,1.5,!!data.family);
   }
   c.restore();
-  c.beginPath(); c.roundRect(72,start,936,height,44); c.lineWidth=9;c.strokeStyle=ink;c.stroke();
+  c.beginPath(); c.rect(72,start,936,height); c.lineWidth=9;c.strokeStyle=ink;c.stroke();
   label(data.title,540,bottom-511,77,921);
   label(data.note,540,bottom-427,43,912,muted,body);
   const details=data.facts || [data.detail], w=(936-18*(details.length-1))/details.length;

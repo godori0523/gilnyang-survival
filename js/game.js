@@ -3,6 +3,7 @@
 'use strict';
 const GN = window.GN, { CATS, WEAPONS, PASSIVES, ENEMIES, STAGES, SHOP, ACHS, RUN_LEN, MAXW, MAXP, WMAX } = GN;
 if (GN.art2) GN.art2.install();
+GN.pixel.install();
 const { INK, pen, ell, dot, line, icon, drawCat, ART, GROUND } = GN.art;
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -108,6 +109,7 @@ async function doLogout() {
   dropAcct(); resetSave(); writeSave(true); refreshTitle(); toast('로그아웃했어요. 이 기기는 새 기록으로 시작해요.');
 }
 async function initAcct() {
+  if(location.hostname.endsWith('.gilnyang-survival.pages.dev')) return;
   readAcct();
   if (!/^https?:$/.test(location.protocol)) return;               // opened as a file: no server
   try { await api('ping', { noAuth: true }); acct.on = true; } catch (e) { acct.on = false; }
@@ -203,7 +205,7 @@ let W = 800, H = 600, DPR = 1, ZOOM = 1;
 function resize() {
   const r = cv.getBoundingClientRect();
   W = Math.max(200, r.width); H = Math.max(200, r.height);
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = W < 680 ? 1 : 0.75;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   ZOOM = clamp(Math.sqrt(W * H) / 900, 0.6, 1.25);
 }
@@ -1063,7 +1065,7 @@ function drawPlaces(c,cx,cy) {
       c.beginPath(); c.arc(0,0,r,0,TAU); c.fillStyle=color+'22'; c.fill();
       c.strokeStyle=color; c.stroke(); c.lineWidth=5; c.strokeStyle='#ffda79';
       c.beginPath(); c.arc(0,0,r,-Math.PI/2,-Math.PI/2+TAU*q.progress/4); c.stroke();
-      c.font='14px Jua,sans-serif'; c.textAlign='center'; c.lineWidth=4; c.strokeStyle=INK; c.fillStyle='#fff8df';
+      c.font='14px GalmuriTitle,sans-serif'; c.textAlign='center'; c.lineWidth=4; c.strokeStyle=INK; c.fillStyle='#fff8df';
       const label=def.name+(q.owned?' ✓':q.progress?' '+Math.floor(25*q.progress)+'%':' · 4초');
       c.strokeText(label,0,-r-7); c.fillText(label,0,-r-7);
       c.translate(0,-r+16);
@@ -1133,7 +1135,7 @@ function drawStreet(c,cx,cy) {
   }
   const n = e.info.count ? ' '+e.progress+'/3' : ' '+Math.floor(e.progress*100)+'%';
   const label = e.info.goal+n+' · '+Math.ceil(e.until-G.t)+'초';
-  c.font='14px Jua,sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+  c.font='14px GalmuriTitle,sans-serif'; c.textAlign='center'; c.textBaseline='middle';
   const w = c.measureText(label).width+24;
   if (G.boss && !G.boss.dead) c.translate(0,-62);
   c.fillStyle='#39251fee'; c.beginPath(); if (c.roundRect) c.roundRect(W/2-w/2,H-44,w,28,14); else c.rect(W/2-w/2,H-44,w,28); c.fill();
@@ -1310,7 +1312,7 @@ function drawRescue(c, r, gt) {
     if (r.hidden) drawRescueBox(c, r, gt);
     else drawSquadCat(c, r, gt, 0.58);
     c.save(); c.fillStyle = r.hidden ? '#f8d3ad' : '#d9f5dd'; c.strokeStyle = INK;
-    c.font = '13px Jua,sans-serif'; c.textAlign = 'center'; c.lineWidth = 3;
+    c.font = '13px GalmuriTitle,sans-serif'; c.textAlign = 'center'; c.lineWidth = 3;
     const label = r.hidden ? '무서워! 곁에 있어줘' : r.name;
     c.strokeText(label, r.x, r.y - 24); c.fillText(label, r.x, r.y - 24); c.restore(); return;
   }
@@ -1319,7 +1321,7 @@ function drawRescue(c, r, gt) {
   if (r.scared) { drawSquadCat(c, { x: r.x + (REDUCED ? 0 : Math.sin(gt * 40) * 1.2), y: r.y, face: Math.sin(r.seed * 9) > 0 ? 1 : -1, breed: r.breed, moving: false, seed: r.seed }, gt, 0.72); }
   else drawRescueBox(c, r, gt);
   const by = r.y - 38 + (REDUCED ? 0 : Math.sin(gt * 5 + r.seed * 6) * 2), txt = r.scared ? '무서워!' : r.escortBox ? '같이 가줘!' : allyRole(r.breed) + ' · 도와줘!';
-  c.font = '12px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 14;
+  c.font = '12px GalmuriTitle, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 14;
   c.fillStyle = '#fff0d8'; c.strokeStyle = '#533a36'; c.lineWidth = 1.3; c.beginPath(); c.roundRect ? c.roundRect(r.x - w / 2, by - 10, w, 20, 8) : c.rect(r.x - w / 2, by - 10, w, 20); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(r.x - 4, by + 9.5); c.lineTo(r.x, by + 15); c.lineTo(r.x + 4, by + 9.5); c.fill(); c.stroke();
   c.fillStyle = INK; c.fillText(txt, r.x, by + 0.5); c.textBaseline = 'alphabetic';
@@ -1714,10 +1716,10 @@ const titleStops = [
 const titleCycle = titleStops.reduce((sum, stop) => sum + stop.rest + stop.walk, 0);
 let titleStart = 0;
 function drawTitleCat(c, t, compact) {
-  const scale = compact ? 2.05 : Math.min(W * 0.2, H * 0.47) / 53;
+  const scale = compact ? 2.7 : Math.min(W * 0.2, H * 0.47) / 53;
   const reach = compact ? 48 : W * 0.084;
   let x = compact ? c.canvas.width / 2 : W * 0.73;
-  let y = compact ? 83 : H * 0.59;
+  let y = compact ? 76 : H * 0.59;
   let phase = t % titleCycle, face = 1, step = 0, hop = 0, tilt = 0, moving = false;
   for (let i = 0; i < titleStops.length; i++) {
     const stop = titleStops[i], next = titleStops[(i + 1) % titleStops.length];
@@ -1759,11 +1761,12 @@ function render(now) {
   else { const sh = REDUCED ? 0 : G.shake; camx = G.p.x + rand(-sh, sh); camy = G.p.y + rand(-sh, sh); }
   const hw = W / 2 / ZOOM, hh = H / 2 / ZOOM;
   c.setTransform(DPR * ZOOM, 0, 0, DPR * ZOOM, DPR * (W / 2 - camx * ZOOM), DPR * (H / 2 - camy * ZOOM));
-  GROUND[inRun ? G.stageId : save.stage](c, camx - hw - 2, camy - hh - 2, camx + hw + 2, camy + hh + 2);
+  if (inRun) GROUND[G.stageId](c, camx - hw - 2, camy - hh - 2, camx + hw + 2, camy + hh + 2);
   if (!inRun) {
+    GN.pixel.title(c,W,H,REDUCED?0:Math.max(0,t-titleStart));
     if (state === 'title') {
       const compact = W < 880;
-      if (!compact || H >= 650) drawTitleCat(compact ? titlePortrait : c, REDUCED ? 0 : Math.max(0, t - titleStart), compact);
+      if (compact && H >= 650) drawTitleCat(compact ? titlePortrait : c, REDUCED ? 0 : Math.max(0, t - titleStart), compact);
     }
     return;
   }
@@ -1888,13 +1891,17 @@ function render(now) {
   const coat = CATS[G.catId].look;
   for (const f of G.fx) vfx.effect(c, f, p, coat, inView, !REDUCED);
   c.textAlign = 'center'; c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
-  for (const f of G.fx) if (f.type === 'num') { const pop = 1 + 0.6 * Math.max(0, 1 - f.t / 0.1); c.save(); c.translate(f.x, f.y); c.scale(pop, pop); c.font = (f.crit ? 21 : 15) + 'px Jua, sans-serif'; c.globalAlpha = 1 - (f.t / f.life) ** 2; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(f.n, 0, 0); c.fillStyle = f.crit ? COL.butter : '#fff'; c.fillText(f.n, 0, 0); c.restore(); }
+  for (const f of G.fx) if (f.type === 'num') { const pop = 1 + 0.6 * Math.max(0, 1 - f.t / 0.1); c.save(); c.translate(f.x, f.y); c.scale(pop, pop); c.font = (f.crit ? 21 : 15) + 'px GalmuriTitle, sans-serif'; c.globalAlpha = 1 - (f.t / f.life) ** 2; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(f.n, 0, 0); c.fillStyle = f.crit ? COL.butter : '#fff'; c.fillText(f.n, 0, 0); c.restore(); }
   c.globalAlpha = 1;
 
   c.fillStyle = INK; c.fillRect(p.x - 20, p.y + 21, 40, 8); c.fillStyle = '#fff'; c.fillRect(p.x - 18, p.y + 23, 36, 4);
   c.fillStyle = COL.salmon; c.fillRect(p.x - 18, p.y + 23, 36 * clamp(p.hp / p.maxHp, 0, 1), 4);
 
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (G.stageId==='snow'&&!REDUCED) {
+    c.fillStyle='#f6ffffcf';
+    for(let i=0;i<72;i++)c.fillRect((i*177+Math.sin(gt+i)*12+W)%W,(i*237+gt*(21+i%33))%H,i%3+1,i%3+1);
+  }
   if (G.freeze > 0) { c.fillStyle = 'rgba(124,196,255,.14)'; c.fillRect(0, 0, W, H); }
   if (G.map.fog > 0.01) {   // blizzard: everything past a short distance fades into white
     const R0 = Math.min(W, H) * 0.13, R1 = Math.min(W, H) * 0.5, fg = c.createRadialGradient(W / 2, H / 2, R0, W / 2, H / 2, R1);
@@ -1916,7 +1923,7 @@ function render(now) {
       (G.boss.warning ? ' · '+G.boss.warning.name+(G.boss.warning.second?' 연속!':' 피하기') : G.boss.mode==='rest'?' · 빈틈!':'');
     c.fillStyle = INK; c.fillRect(bx - 3, by - 3, bw + 6, 20); c.fillStyle = '#fff'; c.fillRect(bx, by, bw, 14);
     c.fillStyle = '#ff6b6b'; c.fillRect(bx, by, bw * clamp(G.boss.hp / G.boss.maxHp, 0, 1), 14);
-    c.font = '15px Jua, sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(nm, W / 2, by - 8); c.fillStyle = '#fff'; c.fillText(nm, W / 2, by - 8);
+    c.font = '15px GalmuriTitle, sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(nm, W / 2, by - 8); c.fillStyle = '#fff'; c.fillText(nm, W / 2, by - 8);
   }
   const j = input.joy;
   if (j && state === 'play') {
@@ -2880,7 +2887,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 async function start() {
-  await Promise.allSettled([$('#cheeseSheet').decode(), $('#catSheet').decode()]);
+
   loadSave(); resize(); toTitle(); initAcct();
   if (['#quick','#daily'].includes(location.hash)) {
     walkMode=location.hash.slice(1); $('#btnPlay').click();

@@ -40,7 +40,7 @@ const path=require('node:path');
         return style('#shareHeading').font===style('#ovEnd h2').font &&
           style('#shareStatus').font===style('#endSub').font &&
           style('#shareDialog').boxShadow===style('#ovEnd .panel').boxShadow &&
-          ['Jua','Gowun Dodum'].every(name=>Array.from(document.fonts).some(f=>f.family.includes(name)&&f.status==='loaded'));
+          ['GalmuriTitle','GalmuriBody'].every(name=>Array.from(document.fonts).some(f=>f.family.includes(name)&&f.status==='loaded'));
       }));
       console.log(initial,'fonts recovered, offline export and menu style checks OK');
       await page.close();

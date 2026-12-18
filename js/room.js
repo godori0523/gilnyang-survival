@@ -262,9 +262,10 @@ function drawBackdrop(c, which) {
     canvas.width = VW * 2; canvas.height = VH * 2;
     const backdrop = canvas.getContext('2d');
     backdrop.scale(2, 2);
-    (which === 'out' ? yardShell : shell)(backdrop);
+    GN.pixel.cabin(backdrop,which);
     roomBackdrops.set(which, canvas);
   }
+  c.imageSmoothingEnabled=false;
   c.drawImage(roomBackdrops.get(which), 0, 0, VW, VH);
 }
 
@@ -283,7 +284,7 @@ function drawCatResting(c, cat, spot, face, t, selected) {
   c.restore();
   if (mood !== 'sleep' || REDUCED_MOTION.matches) return;
   c.save();
-  c.font = '11px Jua, sans-serif'; c.fillStyle = '#f3d8ba'; c.textAlign = 'center';
+  c.font = '11px GalmuriTitle, sans-serif'; c.fillStyle = '#f3d8ba'; c.textAlign = 'center';
   for (let i = 0; i < 2; i++) {
     const q = (t * 0.36 + i * 0.5) % 1;
     c.globalAlpha = 1 - q;
@@ -301,7 +302,7 @@ function draw(c, cats, furn, t, sel, dt, which = 'in') {
   for (const { cat, spot, face } of L) {
     drawCatResting(c, cat, spot, face, t, cat.uid === sel);
     if (cat.uid === sel) {
-      c.font = '13px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(cat.name).width + 14, by = Math.max(12, spot.y - 34);
+      c.font = '13px GalmuriTitle, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(cat.name).width + 14, by = Math.max(12, spot.y - 34);
       rr(c, spot.x - w / 2, by - 9, w, 18, 8); fillInk(c, CREAM, 1.2); c.fillStyle = INK; c.fillText(cat.name, spot.x, by + 0.5); c.textBaseline = 'alphabetic';
     }
   }

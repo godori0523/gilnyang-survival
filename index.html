@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>길냥이 서바이벌</title>
-<link rel="preload" href="assets/fonts/Jua-Regular.woff2" data-family="Jua" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/GowunDodum-Regular.woff2" data-family="Gowun Dodum" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Galmuri11-Bold.woff2" data-family="GalmuriTitle" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Galmuri11.woff2" data-family="GalmuriBody" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:Jua;src:url("assets/fonts/Jua-Regular.woff2") format("woff2");font-display:swap}
-@font-face{font-family:'Gowun Dodum';src:url("assets/fonts/GowunDodum-Regular.woff2") format("woff2");font-display:swap}
+@font-face{font-family:GalmuriTitle;src:url("assets/fonts/Galmuri11-Bold.woff2") format("woff2");font-display:swap}
+@font-face{font-family:'GalmuriBody';src:url("assets/fonts/Galmuri11.woff2") format("woff2");font-display:swap}
 /* The street stays visible behind warm paper menus. */
 :root{
   --ink:#382b2d;
@@ -27,8 +27,8 @@
   --salmon:#ec8b75;
   --mint:#84d8cb;
   --muted:#72594f;
-  --display:'Jua','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
-  --body:'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --display:'GalmuriTitle','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --body:'GalmuriBody','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   color-scheme:light;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -263,7 +263,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 .branch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:5px}
 .branch .nm{grid-column:1/-1;text-align:center}
 .branch .btn{display:block;text-align:left;padding:9px;white-space:normal;word-break:keep-all;font-size:15px}
-.branch .btn span{display:block;font:13px/1.45 sans-serif;margin-top:5px}
+.branch .btn span{display:block;font:13px/1.45 var(--body);margin-top:5px}
 .branch .btn[aria-pressed=true]{background:var(--mint);box-shadow:0 3px var(--ink)}
 .branch .btn[aria-pressed=true] b:before{content:"✓ "}
 #ovPause,#ovLevel,#ovBox,#ovEnd{z-index:3}
@@ -312,6 +312,63 @@ body.pad .choice.ban:focus{background:var(--salmon)}
 .catStory .row .btn{flex-basis:76px;padding-inline:4px}
 .catcell .btn{padding-inline:6px}
 </style>
+<style>
+/* Moss, honey and dark walnut, with stepped edges like the world sprites. */
+:root{
+ --ink:#202931;--muted:#554437;--paper:#f5deb0;--paper-2:#e5c38c;
+ --panel-start:#fff0c2;--panel-end:#ebcc96;--panel-shadow:#16242a;
+ --title-ink:#203936;--title-shadow:#daa25e;--butter:#ffbb50;--mint:#8ad7a9;
+ --button-start:#ffdf7c;--button-shadow:#653e2c;--salmon:#f08059;--road:#17312f;
+}
+canvas,#sharePreview{image-rendering:pixelated}
+body{font-family:var(--body);font-size:14px}
+body .panel,body .panel *,#hud *,#toast,#banner,.skillbtn{border-radius:0!important}
+#ovTitle{background:transparent}
+.overlay,#shareDialog::backdrop{background:#091d2585}
+body .panel{
+ border:3px solid var(--ink);
+ background:var(--paper);
+ box-shadow:0 0 0 3px #ce8f4d,0 0 0 6px #172027,0 6px 0 6px #101b20, inset 0 0 0 3px #fff2c4,inset 0 0 0 5px #bb864e;
+ padding:21px 20px;
+}
+.panel h2{font-size:22px;color:var(--title-ink);text-shadow:1px 2px #d7ac69;line-height:1.35}
+.title-panel h1{font-size:clamp(23px,7.9vw,38px);letter-spacing:-.04em;line-height:1.35;text-shadow:0 3px var(--title-shadow)}
+body .title-panel{gap:13px;padding:22px;max-width:426px}
+.title-panel .sub,.title-panel .controls{font-size:13px;word-break:keep-all}
+.title-panel .controls{border-top:2px dashed #b48959}
+.btn,.choice,.catcard,.stagebtn{background:#f9eac3;border:2px solid var(--ink);box-shadow:inset 0 3px #fff7d7,inset 0 -3px #d8b476,0 3px var(--ink);font-size:16px}
+.btn.primary{background:var(--butter);box-shadow:inset 0 4px #ffe387,inset 0 -4px #df813a,0 4px var(--ink);font-size:20px}
+.btn.small,.catStory .row .btn{font-size:13px;padding:7px 5px;box-shadow:inset 0 2px #ffffff60,inset 0 -2px #69432144,0 3px var(--ink)}
+.btn.sel,.catcard.sel,.stagebtn.sel{background:var(--mint);box-shadow:inset 0 3px #bef1c8,inset 0 -3px #50927f,0 3px var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:inset 0 3px #79573c66}
+@media(hover:hover){.btn:not(:disabled):hover{filter:brightness(1.07);outline:2px solid #705234}}
+.btn.primary:before{content:"▶ ";font-size:.75em}
+.sub,.item .ds,.branch .btn span,.acct,.statnote{font:13px/1.55 var(--body);word-break:keep-all}
+.item,.choice,.branch,.streetGuide,.catcell,.panel input{border-color:#64472e}
+.item{border-bottom:2px dotted #ba935d}
+.pill,#banner,#toast{background:#162c31;color:#ffe7a6;border:2px solid #c49557}
+#timer{font-size:24px;color:#fff4c7}
+.xpbar i{background:repeating-linear-gradient(90deg,#7bd4a6 0 12px,#58aa89 12px 14px)}
+#hud .slot{background:#f6d192;border-color:#242637}
+#hud .slot.p{background:#98baa1}
+#hud .btn.small{font-size:12px}
+#shareDialog{background:var(--paper)}
+@media(max-width:879px){
+ #ovTitle{align-items:end;padding-bottom:max(30px,env(safe-area-inset-bottom))}
+ body .title-panel{gap:11px;padding:16px;position:relative}
+ .title-panel .wallet{font-size:clamp(10px,3.25vw,14px)}
+ .title-portrait{position:absolute;top:-75px;left:calc(50% - 86px)}
+ .title-panel .controls{display:none}
+}
+@media(max-width:375px){body .panel{padding-inline:12px}.btn{padding-inline:6px}.title-panel .sub{font-size:12px}}
+@media(max-height:690px){.title-portrait{display:none}body .title-panel{gap:10px}.title-panel .controls{display:none}}
+#skillLabel{border-radius:0}
+@media(min-width:880px){.touchHelp{display:none}}
+#banner{left:7%;right:7%;padding:7px;font-size:clamp(15px,4vw,27px);line-height:1.45;-webkit-text-stroke:0;word-break:keep-all}
+@media(max-width:355px){.cats{grid-template-columns:repeat(3,minmax(0,1fr))}.catStory .row .btn{font-size:11px}}
+@media(min-width:481px) and (max-width:550px){.cats{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:400px){.catcard strong{font-size:11px}.catgrid{gap:5px}}
+</style>
 </head>
 <body>
 <div id="app">
@@ -341,7 +398,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
     <div class="panel title-panel">
       <canvas class="title-portrait" id="titlePortrait" width="344" height="120" aria-hidden="true"></canvas>
       <h1>길냥이 서바이벌</h1>
-      <p class="sub">20분 생존 · 5분 산책 · 오늘의 골목<br>움직이기만 하면 공격은 고양이가 알아서 합니다.</p>
+      <p class="sub">20분 생존 · 5분 산책 · 오늘의 골목<br>이동은 직접, 공격은 자동!<span class="touchHelp"> 드래그로 이동</span></p>
       <button class="btn primary" id="btnPlay" type="button">골목으로 나가기</button>
       <div class="menugrid">
         <button class="btn" id="btnHideout" type="button">아지트</button>
@@ -353,7 +410,7 @@ body.pad .choice.ban:focus{background:var(--salmon)}
       <p class="acct" id="acctRow" hidden><span id="acctName">로그인하면 다른 기기에서도 이어서 할 수 있어요</span><button class="btn small" id="btnAcct" type="button">로그인</button></p>
       <p class="wallet">모은 동전 <b id="wallet">0</b> · <span id="best"></span></p>
       <p class="sub statnote" id="statNote" hidden><span id="statText"></span> <button class="linkbtn" id="btnStats" type="button">보내지 않기</button></p>
-      <p class="sub controls">키보드: WASD·방향키 이동, Space 기술, F 속도, Esc 일시정지 · 터치: 화면을 누른 채 끌기, 오른쪽 아래 버튼으로 기술<br>게임패드: 왼쪽 스틱·십자키 이동, A 기술·선택, B 뒤로, Y 속도, Start 일시정지</p>
+      <p class="sub controls">WASD 또는 방향키로 이동 · Space 기술<br>F 속도 · Esc 일시정지<br>게임패드 A 기술·선택 · B 뒤로 · Y 속도 · Start 일시정지</p>
     </div>
   </div>
 
@@ -574,21 +631,19 @@ body.pad .choice.ban:focus{background:var(--salmon)}
     <p class="sub" id="shareStatus" role="status"></p>
     <button class="btn" id="shareClose" type="button">돌아가기</button>
 </dialog>
-<img id="cheeseSheet" hidden alt="" src="assets/cheese-sprites.webp">
-<img id="motionSheet" fetchpriority="low" decoding="async" hidden alt="" src="assets/motion-sprites.webp">
-<img id="catSheet" hidden alt="" src="assets/cat-sprites.webp?v=painted16">
 <script src="js/data.js?v=44ca2f6813"></script>
-<script src="js/art.js?v=3fc173b265"></script>
+<script src="js/art.js?v=86f994b3c0"></script>
 <script src="js/art2.js?v=931ad3e97f"></script>
-<script src="js/room.js?v=8d730dbef4"></script>
+<script src="js/room.js?v=c728180670"></script>
 <script src="js/content2.js?v=327aa1fe26"></script>
 <script src="js/content2-art.js?v=2b53516475"></script>
 <script src="js/storybook-world.js?v=c3aeee93f5"></script>
 <script src="js/maps.js?v=1095bd2318"></script>
-<script src="js/storybook-vfx.js?v=9ae4d88950"></script>
+<script src="js/storybook-vfx.js?v=bdb7eb6614"></script>
 <script src="js/district.js?v=505a387122"></script>
 <script src="js/walk.js?v=f12086a5ac"></script>
-<script src="js/share.js?v=50502a8732"></script>
-<script src="js/game.js?v=981a9f0c31"></script>
+<script src="js/share.js?v=0698e63ac2"></script>
+<script src="js/pixel.js?v=5cde0dae08"></script>
+<script src="js/game.js?v=df19dd934b"></script>
 </body>
 </html>

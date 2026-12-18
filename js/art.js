@@ -483,7 +483,7 @@ function icon(c, id) {
     case 'clover': thin(c, INK, 2.5, () => line(c, 0, 4, 4, 14)); for (const [x, y] of [[-5, -5], [5, -5], [-5, 4], [5, 4]]) ell(c, x, y, 5.5, 5, '#83a56f'); break;
     case 'crown': c.beginPath(); c.moveTo(-12, 9); c.lineTo(-14, -6); c.lineTo(-6, 1); c.lineTo(0, -11); c.lineTo(6, 1); c.lineTo(14, -6); c.lineTo(12, 9); c.closePath(); c.fillStyle = '#edbd6c'; c.fill(); c.stroke(); dot(c, 0, 4, 2, '#d87067'); break;
     case 'piggy': tri(c, -6, -8, -3, -14, 1, -9, '#d98b99'); ell(c, 0, 1, 13, 10, '#d98b99'); ell(c, 10, 2, 4.5, 3.6, '#edacaf'); dot(c, 9, 2, 0.9); dot(c, 11.5, 2, 0.9); dot(c, 3, -3, 1.6); thin(c, INK, 2.2, () => line(c, -6, -7, 0, -7)); break;
-    case 'ninelives': c.beginPath(); c.moveTo(0, 13); c.bezierCurveTo(-20, 0, -13, -15, 0, -5); c.bezierCurveTo(13, -15, 20, 0, 0, 13); c.fillStyle = '#da8679'; c.fill(); c.stroke(); c.fillStyle = '#fcf0d7'; c.font = '15px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('9', 0, 1); break;
+    case 'ninelives': c.beginPath(); c.moveTo(0, 13); c.bezierCurveTo(-20, 0, -13, -15, 0, -5); c.bezierCurveTo(13, -15, 20, 0, 0, 13); c.fillStyle = '#da8679'; c.fill(); c.stroke(); c.fillStyle = '#fcf0d7'; c.font = '15px GalmuriTitle, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('9', 0, 1); break;
     case 'glare': c.beginPath(); c.moveTo(-14, 2); c.quadraticCurveTo(0, -12, 14, 2); c.quadraticCurveTo(0, 12, -14, 2); c.fillStyle = '#fcf0d7'; c.fill(); c.stroke(); ell(c, 0, 1, 5.5, 5.5, '#edbd6c'); ell(c, 0, 1, 1.2, 4.5, INK); thin(c, INK, 3, () => line(c, -13, -9, 6, -11)); break;
     case 'churu': icon(c, 'snack'); break;
     case 'coin':
