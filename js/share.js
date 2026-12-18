@@ -13,38 +13,84 @@ const codes = {
 };
 function qr(c, suffix, y) {
   const rows = codes[suffix];
-  c.fillStyle = 'white'; c.fillRect(780,y,205,205);
+  c.fillStyle = 'white'; c.beginPath(); c.roundRect(780,y,205,205,19); c.fill();
   c.fillStyle = '#251c23';
   rows.forEach((bits,j) => {
     for (let i=0;i<rows.length;i++) if (Math.floor(bits / 2**i)%2) c.fillRect(800+5*(32-i),y+20+j*5,5,5);
   });
 }
-function card(data, story) {
-  const canvas = document.createElement('canvas'), h = story ? 1920 : 1350;
-  canvas.width=1080; canvas.height=h;
-  const c=canvas.getContext('2d'), ink='#392831', paper='#fff3dc';
-  const box=(x,y,w,height,r,color)=>{
-    c.fillStyle=color; c.beginPath(); c.roundRect(x,y,w,height,r); c.fill();
+// Use the menu's computed typography and palette for exported pixels too.
+function theme() {
+  const style=getComputedStyle(modal);
+  const value=name=>style.getPropertyValue('--'+name).trim();
+  return {value,display:getComputedStyle($('shareHeading')).fontFamily,body:getComputedStyle(status).fontFamily};
+}
+// CSS font failures are sticky. Retry the same local file on a later attempt.
+const pendingFonts=new Map();
+function loadFamily(stack) {
+  const name=stack.split(',')[0].trim().replace(/["']/g,'');
+  if(pendingFonts.has(name)) return pendingFonts.get(name);
+  const load=async()=>{
+    const faces=Array.from(document.fonts).filter(f=>f.family.replace(/["']/g,'')===name);
+    if(!faces.length) throw Error('Missing menu font');
+    if(faces.some(f=>f.status==='loaded')) return;
+    if(faces.some(f=>f.status!=='error')) {
+      const loaded=await document.fonts.load('40px '+stack,'길냥이 서바이벌');
+      if(!loaded.length) throw Error('Missing menu font');
+      return;
+    }
+    const url=document.querySelector('link[as=font][data-family="'+name+'"]').href;
+    const response=await fetch(url,{cache:'reload'});
+    if(!response.ok) throw Error('Font unavailable');
+    const face=new FontFace(name,await response.arrayBuffer());
+    document.fonts.add(await face.load());
   };
-  function label(text,x,y,size,width,color=ink,align='center') {
-    const font='px Jua, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  const promise=load().finally(()=>pendingFonts.delete(name));
+  pendingFonts.set(name,promise);
+  return promise;
+}
+async function loadFonts({display,body}) {
+  // Canvas won't repaint when a web font arrives after toBlob().
+  let timer;
+  try {
+    await Promise.race([
+      Promise.all([display,body].map(loadFamily)),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Font timeout')),8000);})
+    ]);
+  } finally { clearTimeout(timer); }
+}
+function card(data, story, {value,display,body}) {
+  const canvas=document.createElement('canvas'), h=story?1920:1350;
+  canvas.width=1080; canvas.height=h;
+  const c=canvas.getContext('2d'), ink=value('ink'), muted=value('muted');
+  function box(x,y,w,height,r,color,stroke=0) {
+    c.fillStyle=color; c.beginPath(); c.roundRect(x,y,w,height,r); c.fill();
+    if(stroke){c.lineWidth=stroke;c.strokeStyle=ink;c.stroke();}
+  }
+  function label(text,x,y,size,width,color=ink,family=display) {
+    const font='px '+family;
     c.font=size+font;
     if(c.measureText(text).width>width) c.font=Math.floor(size*width/c.measureText(text).width)+font;
-    c.fillStyle=color; c.textBaseline='middle'; c.textAlign=align; c.fillText(text,x,y);
+    c.fillStyle=color; c.textBaseline='middle'; c.textAlign='center'; c.fillText(text,x,y);
   }
-  box(0,0,1080,h,0,'#f7ba68');
-  for(let y=0;y<h;y+=54) for(let x=0;x<1080;x+=54) box(x,y,12,12,6,'#ffda92');
-  box(31,39,1018,h-68,52,ink); box(38,38,1004,h-80,47,paper);
-  const top=story?160:0, bottom=h-(story?210:0);
-  box(75,top+76,394,80,40,ink);
-  label('길냥이 서바이벌',272,top+119,48,354,paper);
-  label(data.tag,1000,top+119,42,505,'#8c4638','right');
-  label(data.title,540,top+241,85,920);
-  const y=top+325, available=bottom-535-y;
-  const height=data.room ? Math.min(available,Math.round(936*data.photo.height/data.photo.width)) : available;
+  const top=story?150:0, bottom=h-(story?200:0);
+  const panel=c.createLinearGradient(0,0,1080,h);
+  panel.addColorStop(0,value('panel-start')); panel.addColorStop(.48,value('paper')); panel.addColorStop(1,value('panel-end'));
+  box(0,0,1080,h,0,value('road'));
+  box(29,45,1022,h-68,55,value('panel-shadow'));
+  box(29,26,1022,h-68,55,panel,7);
+  c.lineWidth=11;c.strokeStyle='#fff8e765';c.beginPath();c.roundRect(39,36,1002,h-88,45);c.stroke();
+  for(const [x,id] of [[171,'yarn'],[909,'fishbone']]) {
+    c.save(); c.translate(x,top+110); c.scale(2.3,2.3); GN.art.icon(c,id); c.restore();
+  }
+  label('길냥이 서바이벌',540,top+120,86,615,value('title-shadow'));
+  label('길냥이 서바이벌',540,top+114,86,615,value('title-ink'));
+  label(data.tag,540,top+203,41,900,muted,body);
+  const y=top+268, available=bottom-593-y;
+  const height=data.roomPhoto ? Math.round(936*data.photo.height/data.photo.width) : available;
   const start=y+Math.round((available-height)/2);
-  box(65,start-7,950,height+14,40,ink); c.save();
-  box(72,start,936,height,34,'#efd5af'); c.clip();
+  c.save();
+  box(72,start,936,height,44,value('paper-2')); c.clip();
   if(data.photo) {
     const p=data.photo, scale=Math.max(936/p.width,height/p.height);
     c.drawImage(p,540-p.width*scale/2,start+(height-p.height*scale)/2,p.width*scale,p.height*scale);
@@ -52,12 +98,22 @@ function card(data, story) {
     c.translate(72,start); GN.room.portrait(c,936,height,data.breed,1.5,!!data.family);
   }
   c.restore();
-  label(data.note,540,bottom-457,46,914);
-  box(72,bottom-403,936,101,32,'#9de1cf');
-  label(data.detail,540,bottom-349,47,885);
-  qr(c,data.suffix,bottom-278);
-  label(data.call,97,bottom-205,51,645,ink,'left');
-  label('gilnyang-survival.pages.dev',97,bottom-126,38,635,'#805545','left');
+  c.beginPath(); c.roundRect(72,start,936,height,44); c.lineWidth=9;c.strokeStyle=ink;c.stroke();
+  label(data.title,540,bottom-511,77,921);
+  label(data.note,540,bottom-427,43,912,muted,body);
+  const details=data.facts || [data.detail], w=(936-18*(details.length-1))/details.length;
+  details.forEach((text,i)=>{
+    const x=72+i*(w+18);
+    box(x,bottom-371,w,99,30,value('paper-2'),6);
+    label(text,x+w/2,bottom-317,46,w-32);
+  });
+  const button=c.createLinearGradient(0,bottom-236,0,bottom-126);
+  button.addColorStop(0,value('button-start')); button.addColorStop(1,value('butter'));
+  box(72,bottom-227,660,110,30,value('button-shadow'));
+  box(72,bottom-236,660,110,30,button,6);
+  label(data.call,402,bottom-177,55,618);
+  label('gilnyang-survival.pages.dev',402,bottom-88,36,644,muted,body);
+  qr(c,data.suffix,bottom-263);
   return canvas;
 }
 let current, imageURL, revision=0, payload;
@@ -77,19 +133,29 @@ async function prepare(story) {
   for(const b of modal.querySelectorAll('[data-story]')) b.setAttribute('aria-pressed',String((b.dataset.story==='yes')===story));
   status.textContent='사진을 만들고 있어요…';
   const message={title:'길냥이 서바이벌',text:[data.tag,data.title,data.note,data.detail,data.call].join('\n'),url:link.value};
-  let file;
+  let file, fontsReady=false;
   try {
-    const canvas=card(data,story);
+    const ui=theme();
+    await loadFonts(ui);
+    if(id!==revision || !modal.open) return;
+    fontsReady=true;
+    if(data.roomPhoto && !data.photo) data.photo=data.roomPhoto();
+    const canvas=card(data,story,ui);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if(id!==revision) return;
     imageURL=URL.createObjectURL(blob); preview.src=imageURL;
     download.disabled=false;
     file=new File([blob],story?'gilnyang-story.png':'gilnyang.png',{type:'image/png'});
   } catch { /* 링크만 공유할 수 있는 브라우저 */ }
+  if(id!==revision || !modal.open) return;
   const files=[file];
   payload=file && supports({files}) ? (supports({...message,files}) ? {...message,files} : {files}) : message;
   send.textContent=payload.files?'사진 공유하기':'링크 공유하기';
   send.disabled=false;
+  if(!fontsReady) {
+    status.textContent='글꼴을 불러오지 못했어요. 연결 후 비율을 다시 누르거나 링크를 보내 주세요.';
+    return;
+  }
   status.textContent=imageURL?'인스타그램에는 사진을 저장한 뒤 올려 주세요.':'사진을 만들 수 없어요. 링크를 보내 주세요.';
 }
 GN.share = data => {

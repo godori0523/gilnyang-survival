@@ -2497,9 +2497,10 @@ function shareRun() {
   const result=state==='pause'?'모험 중':G.quit?'도전 중단':G.won?'성공!':'생존';
   const best=G.p.weapons.find(w=>w.evo)||G.p.weapons[0];
   const detail=G.daily&&!G.quit?num(GN.WALK.score(G).points)+'점':'구조 '+G.rescueCount+'마리';
+  const facts=['Lv.'+G.level,'처치 '+num(G.kills),detail];
   GN.share({photo:G.photo,tag:mode,title:fmtTime(G.t)+' '+result,
     note:[G.stage.name,CATS[G.catId].name,wname(best)].join(' · '),
-    detail:'Lv.'+G.level+'   /   처치 '+num(G.kills)+'   /   '+detail,
+    facts,detail:facts.join(' · '),
     suffix:G.daily?'#daily':G.short?'#quick':'',call:G.daily?'오늘의 골목에 도전해 봐!':'너는 얼마나 버틸 수 있어?'});
 }
 function shareCat(cat,family) {
@@ -2788,12 +2789,15 @@ const on = (id, fn) => $(id).addEventListener('click', fn);
 $('#btnSkill').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); useSkill(); });
 on('#btnInvite',()=>GN.share({breed:save.cat,tag:'골목 초대장',title:'우리 동네를 지켜 줘!',
   note:'길냥이를 모으고 대왕을 물리쳐 봐',detail:'설치 없이 바로 플레이',call:'같이 한 판 할래?'}));
-on('#btnRoomShare',()=>{
+function roomPhoto() {
   // Render at card resolution even on a small phone.
   const photo=document.createElement('canvas'), c=photo.getContext('2d');
   photo.width=GN.room.VW*2; photo.height=GN.room.VH*2; c.scale(2,2);
   GN.room.draw(c,roomCats(),save.home.furn,performance.now()/1000,homeSel,0,homeRoom);
-  GN.share({photo,room:true,tag:'우리 아지트',
+  return photo;
+}
+on('#btnRoomShare',()=>{
+  GN.share({roomPhoto,tag:'우리 아지트',
   title:homeRoom==='in'?'우리 집 거실':'우리 집 마당',note:'함께 사는 길냥이 '+save.home.cats.length+'마리',
   detail:save.home.adopted.length?'새 가족을 만난 친구 '+save.home.adopted.length+'마리':'길냥이들의 포근한 쉼터'});
 });

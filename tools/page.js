@@ -5,6 +5,9 @@ const ROOT = path.join(__dirname, '..');
 
 async function loadGame(opts = {}) {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+    .replace(/<link rel="preload" href="assets\/fonts\/[^>]+>/g, '')
+    .replace(/url\("(assets\/fonts\/[\w-]+\.woff2)"\)/g,
+      (_, asset) => 'url("data:font/woff2;base64,' + fs.readFileSync(path.join(ROOT, asset)).toString('base64') + '")')
     .replace(/src="(assets\/(?:cheese|cat|motion)-sprites\.webp)(?:\?v=\w+)?"/g,
       (_, asset) => 'src="data:image/webp;base64,' + fs.readFileSync(path.join(ROOT, asset)).toString('base64') + '"')
     .replace(/<script src="js\/([\w-]+)\.js(?:\?v=\w+)?"><\/script>/g,
